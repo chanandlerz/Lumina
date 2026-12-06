@@ -47,7 +47,7 @@ export function ThresholdArrival({ onEnter }: ThresholdArrivalProps) {
         </p>
       </div>
 
-      <div className="flex flex-col items-center gap-4 pb-6">
+      <div className="flex flex-col items-center gap-5 py-8">
         <button
           type="button"
           onPointerDown={startHold}
@@ -59,7 +59,7 @@ export function ThresholdArrival({ onEnter }: ThresholdArrivalProps) {
             if (!holding) onEnter();
           }}
           aria-label="Hold to begin"
-          className="group relative flex h-24 w-24 items-center justify-center rounded-full border border-[#4C1D95]/15 bg-[#F1EAFA]/80 paper-grain transition-transform duration-200 active:scale-95"
+          className="group relative flex h-28 w-28 items-center justify-center rounded-full border border-[#4C1D95]/15 bg-[#F1EAFA]/85 px-6 py-4 paper-grain transition-transform duration-200 active:scale-95"
         >
           <motion.span
             animate={{
@@ -69,7 +69,7 @@ export function ThresholdArrival({ onEnter }: ThresholdArrivalProps) {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="absolute inset-0 rounded-full border border-[#9D6BFF]"
           />
-          <span className="text-xs font-medium tracking-wide text-[#241438]">
+          <span className="text-center text-xs font-medium leading-snug tracking-wide text-[#241438]">
             {holding ? 'Entering…' : 'Hold to begin'}
           </span>
         </button>

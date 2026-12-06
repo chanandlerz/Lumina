@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TarotCardBack } from './TarotCardBack';
 import { getRwsImageUrl } from '../../data/rwsArtwork';
 import { SPREAD_DEFINITIONS, TAROT_BY_ID, TAROT_DECK } from '../../data/tarotDeck';
 import { weaveOfflineNarrative } from '../../engines/offlineLlmEngine';
@@ -48,9 +49,12 @@ export function TarotChamber({
 
   // Optional offline LLM state
   const [llmText, setLlmText] = useState<string | null>(null);
+  const [llmNote, setLlmNote] = useState<string | null>(null);
   const [llmLoading, setLlmLoading] = useState(false);
   const [breathingIdx, setBreathingIdx] = useState(0);
   const synthesisRef = useRef<HTMLDivElement>(null);
+
+  const cardBackElement = natal.bazi.dayMasterElement || natal.astrology.sun.element;
 
   const spread = SPREAD_DEFINITIONS[spreadType];
   const requiredCount = spread.positions.length;
@@ -149,6 +153,7 @@ export function TarotChamber({
     setLlmLoading(true);
     const res = await weaveOfflineNarrative(synthesis, natal, intention);
     setLlmText(res.text);
+    setLlmNote(res.note ?? null);
     setLlmLoading(false);
   };
 
@@ -160,6 +165,7 @@ export function TarotChamber({
     setElevatedId(null);
     setFlippedIds({});
     setLlmText(null);
+    setLlmNote(null);
     onSandModeChange('drift');
   };
 
@@ -300,13 +306,13 @@ export function TarotChamber({
                           }
                     }
                     transition={{ type: 'spring', stiffness: 240, damping: 20 }}
-                    className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[#4C1D95]/20 bg-[#F8F5FC] paper-grain shadow-sm"
+                    className="absolute inset-0 shadow-sm"
                   >
-                    <div className="flex h-44 w-28 items-center justify-center rounded-xl border border-[#9D6BFF]/25">
-                      <span className="font-serif text-base tracking-widest text-[#64507D]">
-                        LUMINA
-                      </span>
-                    </div>
+                    <TarotCardBack
+                      element={cardBackElement}
+                      active={isShuffling && layer === 0}
+                      className="h-full w-full"
+                    />
                   </motion.div>
                 ))}
               </div>
@@ -409,11 +415,17 @@ export function TarotChamber({
                     }}
                     transition={{ type: 'spring', stiffness: 280, damping: 22 }}
                     style={{ zIndex: isElevated ? 40 : idx }}
-                    className={`absolute h-32 w-20 rounded-xl border bg-[#F8F5FC] paper-grain shadow-sm transition-opacity ${
-                      isElevated ? 'border-[#9D6BFF]' : 'border-[#4C1D95]/20'
+                    className={`absolute h-32 w-20 rounded-xl shadow-sm transition-opacity ${
+                      isElevated ? 'ring-2 ring-[#9D6BFF]/60' : ''
                     } ${isPicked ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
                     aria-label={`Select card ${idx + 1}`}
-                  />
+                  >
+                    <TarotCardBack
+                      element={cardBackElement}
+                      active={isElevated}
+                      className="h-full w-full"
+                    />
+                  </motion.button>
                 );
               })}
             </div>
@@ -459,10 +471,11 @@ export function TarotChamber({
                         className="preserve-3d relative h-full w-full"
                       >
                         {/* Back */}
-                        <div className="backface-hidden absolute inset-0 flex items-center justify-center rounded-2xl border border-[#4C1D95]/20 bg-[#F8F5FC] paper-grain">
-                          <span className="font-serif text-xs tracking-widest text-[#64507D]">
-                            LUMINA
-                          </span>
+                        <div className="backface-hidden absolute inset-0">
+                          <TarotCardBack
+                            element={cardBackElement}
+                            className="h-full w-full"
+                          />
                         </div>
 
                         {/* Front with 1909 RWS Artwork */}
@@ -580,8 +593,11 @@ export function TarotChamber({
                   )}
 
                   {llmText && (
-                    <div className="rounded-2xl border border-[#9D6BFF]/30 bg-[#FAF8FE] p-3.5 text-xs leading-relaxed text-[#241438]">
-                      {llmText}
+                    <div className="space-y-1.5 rounded-2xl border border-[#9D6BFF]/30 bg-[#FAF8FE] p-3.5 text-xs leading-relaxed text-[#241438]">
+                      {llmNote && (
+                        <div className="text-[10px] text-[#64507D]">{llmNote}</div>
+                      )}
+                      <div>{llmText}</div>
                     </div>
                   )}
                 </div>
