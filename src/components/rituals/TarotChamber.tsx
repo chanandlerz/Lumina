@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { TarotCardBack } from './TarotCardBack';
+import { getRwsImageUrl } from '../../data/rwsArtwork';
 import { SPREAD_DEFINITIONS, TAROT_BY_ID, TAROT_DECK } from '../../data/tarotDeck';
 import { weaveOfflineNarrative } from '../../engines/offlineLlmEngine';
 import { generateDeterministicSynthesis } from '../../engines/synthesisEngine';
@@ -20,6 +22,12 @@ interface TarotChamberProps {
 
 type ChamberStage = 'intention' | 'shuffle' | 'select' | 'reveal';
 
+const BREATHING_STAGES = [
+  'Gathering your natal pillars and planetary placements…',
+  'Aligning card archetypes with your inner authority…',
+  'Weaving your reflection…',
+];
+
 export function TarotChamber({
   natal,
   onSandModeChange,
@@ -30,22 +38,38 @@ export function TarotChamber({
   const [spreadType, setSpreadType] = useState<SpreadType>('three-time');
   const [allowReversed, setAllowReversed] = useState(true);
 
-  const [shuffleCount, setShuffleCount] = useState(0);
+  const [hasShuffled, setHasShuffled] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
   const [pool, setPool] = useState<string[]>(() => TAROT_DECK.map((c) => c.id));
   const [jumperCard, setJumperCard] = useState<DrawnCardState | null>(null);
   const [selectedCards, setSelectedCards] = useState<DrawnCardState[]>([]);
+  const [elevatedId, setElevatedId] = useState<string | null>(null);
   const [flippedIds, setFlippedIds] = useState<Record<string, boolean>>({});
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
   // Optional offline LLM state
   const [llmText, setLlmText] = useState<string | null>(null);
-  const [llmStatus, setLlmStatus] = useState<string | null>(null);
+  const [llmNote, setLlmNote] = useState<string | null>(null);
   const [llmLoading, setLlmLoading] = useState(false);
+  const [breathingIdx, setBreathingIdx] = useState(0);
+  const synthesisRef = useRef<HTMLDivElement>(null);
+
+  const cardBackElement = natal.bazi.dayMasterElement || natal.astrology.sun.element;
 
   const spread = SPREAD_DEFINITIONS[spreadType];
   const requiredCount = spread.positions.length;
 
+  useEffect(() => {
+    if (!llmLoading) return;
+    setBreathingIdx(0);
+    const id = window.setInterval(() => {
+      setBreathingIdx((i) => (i + 1) % BREATHING_STAGES.length);
+    }, 2400);
+    return () => clearInterval(id);
+  }, [llmLoading]);
+
   const handleShuffle = () => {
+    if (isShuffling) return;
     setIsShuffling(true);
     onSandModeChange('gather');
 
@@ -58,13 +82,13 @@ export function TarotChamber({
       if (result.jumper) {
         setJumperCard(result.jumper);
       }
-      setShuffleCount((c) => c + 1);
+      setHasShuffled(true);
       setIsShuffling(false);
     }, 550);
   };
 
   const handleProceedToSelect = () => {
-    if (shuffleCount === 0) {
+    if (!hasShuffled) {
       const result = performShuffleCycle(
         TAROT_DECK.map((c) => c.id),
         allowReversed
@@ -72,11 +96,12 @@ export function TarotChamber({
       setPool(result.pool);
       if (result.jumper) setJumperCard(result.jumper);
     }
+    setElevatedId(null);
     onSandModeChange('drift');
     setStage('select');
   };
 
-  const handlePickFromFan = (cardId: string) => {
+  const commitCard = (cardId: string) => {
     if (selectedCards.length >= requiredCount) return;
     if (selectedCards.some((c) => c.cardId === cardId)) return;
 
@@ -89,12 +114,21 @@ export function TarotChamber({
 
     const nextSelected = [...selectedCards, nextCard];
     setSelectedCards(nextSelected);
+    setElevatedId(null);
 
     if (nextSelected.length === requiredCount) {
       onSandModeChange('scatter');
       window.setTimeout(() => {
         setStage('reveal');
       }, 380);
+    }
+  };
+
+  const handleFanCardTap = (cardId: string) => {
+    if (elevatedId === cardId) {
+      commitCard(cardId);
+    } else {
+      setElevatedId(cardId);
     }
   };
 
@@ -117,26 +151,24 @@ export function TarotChamber({
   const handleWeaveOffline = async () => {
     if (!synthesis || llmLoading) return;
     setLlmLoading(true);
-    const res = await weaveOfflineNarrative(synthesis, natal, intention, (status) =>
-      setLlmStatus(status)
-    );
+    const res = await weaveOfflineNarrative(synthesis, natal, intention);
     setLlmText(res.text);
-    setLlmStatus(res.usedFallback ? 'Synthesized via local rules' : 'Woven offline');
+    setLlmNote(res.note ?? null);
     setLlmLoading(false);
   };
 
   const handleReset = () => {
     setStage('intention');
-    setShuffleCount(0);
+    setHasShuffled(false);
     setJumperCard(null);
     setSelectedCards([]);
+    setElevatedId(null);
     setFlippedIds({});
     setLlmText(null);
-    setLlmStatus(null);
+    setLlmNote(null);
     onSandModeChange('drift');
   };
 
-  // Show a thumb-friendly slice of 11 cards from the shuffled pool in the fan
   const fanCards = useMemo(() => pool.slice(0, 11), [pool]);
 
   return (
@@ -186,7 +218,7 @@ export function TarotChamber({
               value={intention}
               onChange={(e) => setIntention(e.target.value)}
               placeholder="Optional: What is asking for clarity right now?"
-              className="w-full resize-none rounded-2xl border border-[#4C1D95]/15 bg-[#F1EAFA]/70 p-4 text-sm text-[#241438] placeholder:text-[#64507D]/60 focus:border-[#9D6BFF] focus:outline-none"
+              className="w-full resize-none rounded-2xl border border-[#4C1D95]/15 bg-[#F1EAFA]/75 p-4 text-sm text-[#241438] placeholder:text-[#64507D]/60 focus:border-[#9D6BFF] focus:outline-none"
             />
 
             <div className="flex flex-col gap-2">
@@ -202,7 +234,7 @@ export function TarotChamber({
                     className={`rounded-2xl border px-4 py-3 text-left transition-colors active:scale-[0.99] ${
                       active
                         ? 'border-[#9D6BFF] bg-[#F1EAFA] text-[#241438]'
-                        : 'border-[#4C1D95]/10 bg-[#F8F5FC]/70 text-[#64507D]'
+                        : 'border-[#4C1D95]/10 bg-[#FAF8FE]/70 text-[#64507D]'
                     }`}
                   >
                     <div className="text-sm font-medium text-[#241438]">{def.title}</div>
@@ -212,7 +244,7 @@ export function TarotChamber({
               })}
             </div>
 
-            <label className="flex items-center justify-between rounded-2xl border border-[#4C1D95]/10 bg-[#F1EAFA]/50 px-4 py-3 text-xs text-[#241438]">
+            <label className="flex items-center justify-between rounded-2xl border border-[#4C1D95]/10 bg-[#F1EAFA]/55 px-4 py-3 text-xs text-[#241438]">
               <span>Include Reversed Cards (50% polarity)</span>
               <input
                 type="checkbox"
@@ -238,49 +270,57 @@ export function TarotChamber({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="my-auto flex flex-col items-center gap-7 py-6"
+            className="my-auto flex flex-col items-center gap-6 py-4"
           >
             <div className="text-center">
               <h2 className="font-serif text-3xl text-[#241438]">Shuffle the Deck</h2>
               <p className="mt-1.5 text-xs text-[#64507D]">
-                Tap or press the deck to shuffle with cryptographic randomness.
+                Press &amp; hold, or stroke across the deck to shuffle.
               </p>
             </div>
 
-            {/* Tactile Deck Stack */}
-            <div className="relative flex h-60 w-40 items-center justify-center">
-              {[2, 1, 0].map((layer) => (
-                <motion.button
-                  key={layer}
-                  type="button"
-                  onClick={handleShuffle}
-                  animate={
-                    isShuffling
-                      ? {
-                          x: layer === 0 ? [-14, 14, 0] : layer === 1 ? [12, -12, 0] : 0,
-                          rotate: layer === 0 ? [-4, 4, 0] : [3, -3, 0],
-                        }
-                      : {
-                          x: layer * 2,
-                          y: layer * -2,
-                          rotate: layer === 1 ? -1.5 : layer === 2 ? 1.5 : 0,
-                        }
-                  }
-                  transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-                  className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[#4C1D95]/20 bg-[#F1EAFA] paper-grain shadow-sm active:scale-95"
-                >
-                  <div className="h-44 w-28 rounded-xl border border-[#4C1D95]/15 flex items-center justify-center">
-                    <span className="font-serif text-lg tracking-widest text-[#64507D]">
-                      LUMINA
-                    </span>
-                  </div>
-                </motion.button>
-              ))}
+            {/* Reading Cloth Surface */}
+            <div className="reading-cloth relative flex w-full flex-col items-center justify-center rounded-3xl border border-[#4C1D95]/15 p-8 shadow-inner">
+              <div className="pointer-events-none absolute inset-2.5 rounded-2xl border border-dashed border-[#4C1D95]/15" />
+
+              <div
+                onPointerDown={handleShuffle}
+                onPointerMove={(e) => {
+                  if (e.buttons > 0) handleShuffle();
+                }}
+                className="relative flex h-56 w-36 cursor-pointer touch-none items-center justify-center"
+              >
+                {[2, 1, 0].map((layer) => (
+                  <motion.div
+                    key={layer}
+                    animate={
+                      isShuffling
+                        ? {
+                            x: layer === 0 ? [-16, 16, 0] : layer === 1 ? [14, -14, 0] : 0,
+                            rotate: layer === 0 ? [-5, 5, 0] : [4, -4, 0],
+                          }
+                        : {
+                            x: layer * 2,
+                            y: layer * -2,
+                            rotate: layer === 1 ? -1.5 : layer === 2 ? 1.5 : 0,
+                          }
+                    }
+                    transition={{ type: 'spring', stiffness: 240, damping: 20 }}
+                    className="absolute inset-0 shadow-sm"
+                  >
+                    <TarotCardBack
+                      element={cardBackElement}
+                      active={isShuffling && layer === 0}
+                      className="h-full w-full"
+                    />
+                  </motion.div>
+                ))}
+              </div>
             </div>
 
             {jumperCard && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
+                initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 className="rounded-2xl border border-[#9D6BFF]/40 bg-[#F1EAFA] px-4 py-2.5 text-center text-xs text-[#241438]"
               >
@@ -288,22 +328,19 @@ export function TarotChamber({
               </motion.div>
             )}
 
-            <div className="flex w-full flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={handleShuffle}
-                className="w-full rounded-full border border-[#4C1D95]/20 bg-[#F1EAFA] py-3 text-sm font-medium text-[#241438] active:scale-[0.98]"
-              >
-                {shuffleCount === 0 ? 'Shuffle Deck' : `Shuffle Again (${shuffleCount})`}
-              </button>
-              <button
-                type="button"
-                onClick={handleProceedToSelect}
-                className="w-full rounded-full bg-[#241438] py-3.5 text-sm font-medium text-[#F8F5FC] active:scale-[0.98]"
-              >
-                Fan Cards to Draw ({requiredCount})
-              </button>
-            </div>
+            <AnimatePresence>
+              {hasShuffled && (
+                <motion.button
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  type="button"
+                  onClick={handleProceedToSelect}
+                  className="w-full rounded-full bg-[#241438] py-3.5 text-sm font-medium text-[#F8F5FC] active:scale-[0.98]"
+                >
+                  Spread the Deck
+                </motion.button>
+              )}
+            </AnimatePresence>
           </motion.div>
         )}
 
@@ -313,28 +350,31 @@ export function TarotChamber({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex flex-1 flex-col justify-between py-6"
+            className="flex flex-1 flex-col justify-between py-4"
           >
             <div className="text-center">
               <h2 className="font-serif text-3xl text-[#241438]">
                 Draw {requiredCount - selectedCards.length} More
               </h2>
               <p className="mt-1 text-xs text-[#64507D]">
-                Tap cards from the arc below to place them in your spread.
+                {elevatedId
+                  ? 'Tap the elevated card again or drag upward to place it.'
+                  : 'Tap a card once to feel it, then tap again to place.'}
               </p>
             </div>
 
-            {/* Spread Slots */}
-            <div className="flex justify-center gap-3">
+            {/* Spread Slots on Reading Cloth */}
+            <div className="reading-cloth relative flex justify-center gap-3 rounded-3xl border border-[#4C1D95]/15 px-4 py-6">
+              <div className="pointer-events-none absolute inset-2 rounded-2xl border border-dashed border-[#4C1D95]/15" />
               {spread.positions.map((pos, idx) => {
                 const placed = selectedCards[idx];
                 return (
                   <div
                     key={pos}
-                    className={`flex h-28 w-20 flex-col items-center justify-center rounded-xl border text-center transition-colors ${
+                    className={`relative z-10 flex h-28 w-20 flex-col items-center justify-center rounded-xl border text-center transition-colors ${
                       placed
-                        ? 'border-[#9D6BFF] bg-[#F1EAFA]'
-                        : 'border-dashed border-[#4C1D95]/25 bg-[#F8F5FC]/50'
+                        ? 'border-[#9D6BFF] bg-[#F8F5FC]'
+                        : 'border-dashed border-[#4C1D95]/25 bg-[#FAF8FE]/50'
                     }`}
                   >
                     <span className="px-1 text-[10px] text-[#64507D]">{pos}</span>
@@ -346,31 +386,46 @@ export function TarotChamber({
               })}
             </div>
 
-            {/* Thumb-friendly Fanned Arc */}
-            <div className="relative mx-auto flex h-44 w-full max-w-xs items-end justify-center pb-4">
+            {/* Two-step Thumb-friendly Fanned Arc */}
+            <div className="relative mx-auto flex h-48 w-full max-w-xs items-end justify-center pb-4">
               {fanCards.map((id, idx) => {
                 const isPicked = selectedCards.some((c) => c.cardId === id);
+                const isElevated = elevatedId === id;
                 const mid = (fanCards.length - 1) / 2;
                 const offset = idx - mid;
                 const rotate = offset * 6;
-                const translateY = Math.abs(offset) * 3.5;
+                const translateY = Math.abs(offset) * 3.5 - (isElevated ? 26 : 0);
 
                 return (
                   <motion.button
                     key={id}
                     type="button"
                     disabled={isPicked}
-                    onClick={() => handlePickFromFan(id)}
-                    style={{
-                      transform: `translateX(${offset * 18}px) translateY(${translateY}px) rotate(${rotate}deg)`,
-                      zIndex: idx,
+                    onClick={() => handleFanCardTap(id)}
+                    drag={isElevated ? 'y' : false}
+                    dragConstraints={{ top: -80, bottom: 0 }}
+                    onDragEnd={(_, info) => {
+                      if (info.offset.y < -35) commitCard(id);
                     }}
-                    whileTap={{ y: -16 }}
-                    className={`absolute h-32 w-20 rounded-xl border border-[#4C1D95]/20 bg-[#F1EAFA] paper-grain shadow-sm transition-opacity ${
-                      isPicked ? 'pointer-events-none opacity-0' : 'opacity-100'
-                    }`}
-                    aria-label={`Draw card ${idx + 1}`}
-                  />
+                    animate={{
+                      x: offset * 18,
+                      y: translateY,
+                      rotate: isElevated ? 0 : rotate,
+                      scale: isElevated ? 1.06 : 1,
+                    }}
+                    transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+                    style={{ zIndex: isElevated ? 40 : idx }}
+                    className={`absolute h-32 w-20 rounded-xl shadow-sm transition-opacity ${
+                      isElevated ? 'ring-2 ring-[#9D6BFF]/60' : ''
+                    } ${isPicked ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+                    aria-label={`Select card ${idx + 1}`}
+                  >
+                    <TarotCardBack
+                      element={cardBackElement}
+                      active={isElevated}
+                      className="h-full w-full"
+                    />
+                  </motion.button>
                 );
               })}
             </div>
@@ -383,6 +438,7 @@ export function TarotChamber({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="flex flex-col gap-6 py-4"
+            style={{ overflowAnchor: 'none' }}
           >
             <div className="text-center">
               <h2 className="font-serif text-3xl text-[#241438]">
@@ -390,21 +446,24 @@ export function TarotChamber({
               </h2>
             </div>
 
-            {/* Cards Grid */}
-            <div className="flex flex-wrap justify-center gap-3.5">
+            {/* Cards on Reading Cloth */}
+            <div className="reading-cloth relative flex flex-wrap justify-center gap-3.5 rounded-3xl border border-[#4C1D95]/15 px-4 py-6">
+              <div className="pointer-events-none absolute inset-2 rounded-2xl border border-dashed border-[#4C1D95]/15" />
               {allDrawn.map((drawn) => {
                 const card = TAROT_BY_ID[drawn.cardId];
                 const isFlipped = !!flippedIds[drawn.cardId];
                 const label = drawn.isJumper
                   ? 'Jumper'
                   : spread.positions[drawn.positionIndex];
+                const imgUrl = getRwsImageUrl(card.id);
+                const hasImgError = !!imgErrors[card.id];
 
                 return (
-                  <div key={drawn.cardId} className="flex flex-col items-center gap-1.5">
+                  <div key={drawn.cardId} className="relative z-10 flex flex-col items-center gap-1.5">
                     <span className="text-[10px] font-medium text-[#64507D]">{label}</span>
                     <div
                       onClick={() => toggleFlip(drawn.cardId)}
-                      className="perspective-1200 h-44 w-28 cursor-pointer"
+                      className="perspective-1200 h-48 w-28 cursor-pointer"
                     >
                       <motion.div
                         animate={{ rotateY: isFlipped ? 180 : 0 }}
@@ -412,26 +471,51 @@ export function TarotChamber({
                         className="preserve-3d relative h-full w-full"
                       >
                         {/* Back */}
-                        <div className="backface-hidden absolute inset-0 flex items-center justify-center rounded-2xl border border-[#4C1D95]/20 bg-[#F1EAFA] paper-grain">
-                          <span className="font-serif text-xs tracking-widest text-[#64507D]">
-                            LUMINA
-                          </span>
+                        <div className="backface-hidden absolute inset-0">
+                          <TarotCardBack
+                            element={cardBackElement}
+                            className="h-full w-full"
+                          />
                         </div>
 
-                        {/* Front */}
+                        {/* Front with 1909 RWS Artwork */}
                         <div
                           style={{ transform: 'rotateY(180deg)' }}
-                          className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#9D6BFF]/40 bg-[#F8F5FC] p-3 text-center paper-grain"
+                          className="backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-2xl border border-[#9D6BFF]/45 bg-[#FAF8FE] p-1.5 text-center paper-grain"
                         >
-                          <span className="text-[9px] text-[#64507D]">{card.element}</span>
-                          <div className={drawn.isReversed ? 'rotate-180' : ''}>
-                            <div className="font-serif text-base leading-tight text-[#241438]">
+                          <div className="relative flex-1 overflow-hidden rounded-xl border border-[#4C1D95]/15 bg-[#F1EAFA]">
+                            {!hasImgError && imgUrl ? (
+                              <img
+                                src={imgUrl}
+                                alt={card.name}
+                                loading="lazy"
+                                onError={() =>
+                                  setImgErrors((prev) => ({ ...prev, [card.id]: true }))
+                                }
+                                className={`h-full w-full object-cover transition-transform duration-300 ${
+                                  drawn.isReversed ? 'rotate-180' : ''
+                                }`}
+                              />
+                            ) : (
+                              <div
+                                className={`flex h-full w-full items-center justify-center p-2 ${
+                                  drawn.isReversed ? 'rotate-180' : ''
+                                }`}
+                              >
+                                <span className="font-serif text-sm text-[#241438]">
+                                  {card.name}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="pt-1">
+                            <div className="truncate font-serif text-xs text-[#241438]">
                               {card.name}
                             </div>
+                            <div className="text-[9px] font-medium text-[#9D6BFF]">
+                              {drawn.isReversed ? 'Reversed' : 'Upright'}
+                            </div>
                           </div>
-                          <span className="text-[9px] font-medium text-[#9D6BFF]">
-                            {drawn.isReversed ? 'Reversed' : 'Upright'}
-                          </span>
                         </div>
                       </motion.div>
                     </div>
@@ -443,9 +527,11 @@ export function TarotChamber({
             {/* Grounded Synthesis */}
             {synthesis && (
               <motion.div
+                ref={synthesisRef}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col gap-4 rounded-3xl border border-[#4C1D95]/12 bg-[#F1EAFA]/85 p-5 paper-grain"
+                style={{ overflowAnchor: 'none' }}
+                className="flex flex-col gap-4 rounded-3xl border border-[#4C1D95]/12 bg-[#F1EAFA]/90 p-5 paper-grain"
               >
                 <h3 className="font-serif text-2xl text-[#241438]">{synthesis.headline}</h3>
                 <p className="text-xs leading-relaxed text-[#241438]/90">
@@ -469,28 +555,49 @@ export function TarotChamber({
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-[#4C1D95]/10 bg-[#F8F5FC]/80 p-3.5 text-xs leading-relaxed text-[#241438]">
+                <div className="rounded-2xl border border-[#4C1D95]/10 bg-[#FAF8FE]/85 p-3.5 text-xs leading-relaxed text-[#241438]">
                   {synthesis.groundedAction}
                 </div>
 
-                {/* Optional Offline LLM Narrative */}
+                {/* Optional Offline LLM Narrative with Organic Breathing Orb */}
                 <div className="pt-1">
-                  {!llmText ? (
+                  {!llmText && !llmLoading && (
                     <button
                       type="button"
                       onClick={handleWeaveOffline}
-                      disabled={llmLoading}
-                      className="flex w-full items-center justify-center gap-2 rounded-full border border-[#4C1D95]/20 bg-[#F8F5FC] py-2.5 text-xs font-medium text-[#241438] transition-colors hover:bg-[#F1EAFA] disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded-full border border-[#4C1D95]/20 bg-[#FAF8FE] py-2.5 text-xs font-medium text-[#241438] transition-colors hover:bg-[#F1EAFA]"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-[#9D6BFF]" />
-                      {llmLoading ? llmStatus || 'Loading…' : 'Weave deeper narrative offline'}
+                      Weave deeper narrative offline
                     </button>
-                  ) : (
-                    <div className="rounded-2xl border border-[#9D6BFF]/30 bg-[#F8F5FC] p-3.5 text-xs leading-relaxed text-[#241438]">
-                      <div className="mb-1 text-[10px] font-medium text-[#9D6BFF]">
-                        {llmStatus}
-                      </div>
-                      {llmText}
+                  )}
+
+                  {llmLoading && (
+                    <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#4C1D95]/10 bg-[#FAF8FE]/85 py-6 px-4 text-center">
+                      <motion.div
+                        animate={{
+                          scale: [1, 1.24, 1],
+                          opacity: [0.65, 1, 0.65],
+                        }}
+                        transition={{
+                          duration: 3.4,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="h-14 w-14 rounded-full bg-gradient-to-br from-[#D8B4FE] via-[#9D6BFF] to-[#FAF8FE] shadow-sm"
+                      />
+                      <p className="text-xs text-[#64507D]">
+                        {BREATHING_STAGES[breathingIdx]}
+                      </p>
+                    </div>
+                  )}
+
+                  {llmText && (
+                    <div className="space-y-1.5 rounded-2xl border border-[#9D6BFF]/30 bg-[#FAF8FE] p-3.5 text-xs leading-relaxed text-[#241438]">
+                      {llmNote && (
+                        <div className="text-[10px] text-[#64507D]">{llmNote}</div>
+                      )}
+                      <div>{llmText}</div>
                     </div>
                   )}
                 </div>

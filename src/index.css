@@ -60,3 +60,46 @@ body,
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+
+/* Fluid lilac-white dreamy background */
+@keyframes fluidDrift {
+  0% {
+    background-position: 0% 50%, 100% 0%, 50% 100%;
+  }
+  50% {
+    background-position: 100% 60%, 0% 80%, 40% 10%;
+  }
+  100% {
+    background-position: 0% 50%, 100% 0%, 50% 100%;
+  }
+}
+
+.fluid-lilac-bg {
+  background-color: #FAF8FE;
+  background-image:
+    radial-gradient(at 20% 25%, #EDE4FF 0px, transparent 58%),
+    radial-gradient(at 85% 20%, #E2D4FC 0px, transparent 55%),
+    radial-gradient(at 50% 85%, #F4EEFF 0px, transparent 62%);
+  background-size: 160% 160%, 150% 150%, 170% 170%;
+  animation: fluidDrift 26s ease-in-out infinite;
+}
+
+/* Tactile woven reading cloth */
+.reading-cloth {
+  background-color: #E6DAF8;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(76, 29, 149, 0.025) 0px,
+      rgba(76, 29, 149, 0.025) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.18) 0px,
+      rgba(255, 255, 255, 0.18) 1px,
+      transparent 1px,
+      transparent 5px
+    );
+}

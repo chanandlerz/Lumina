@@ -18,6 +18,7 @@ export function CoordinateCompass({
   onBack,
 }: CoordinateCompassProps) {
   const [query, setQuery] = useState('');
+  const [manualMode, setManualMode] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -82,27 +83,91 @@ export function CoordinateCompass({
           className="w-full rounded-full border border-[#4C1D95]/15 bg-[#F8F5FC]/90 px-4 py-2.5 text-sm text-[#241438] placeholder:text-[#64507D]/60 focus:border-[#9D6BFF] focus:outline-none"
         />
 
-        {/* City List */}
-        <div className="no-scrollbar grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-0.5">
-          {filtered.map((city) => {
-            const active = city.name === location.name;
-            return (
-              <button
-                key={`${city.name}-${city.country}`}
-                type="button"
-                onClick={() => onSelect(city)}
-                className={`rounded-xl border px-3 py-2.5 text-left transition-colors active:scale-[0.98] ${
-                  active
-                    ? 'border-[#9D6BFF] bg-[#F1EAFA] text-[#241438]'
-                    : 'border-[#4C1D95]/10 bg-[#F8F5FC]/70 text-[#64507D] hover:border-[#4C1D95]/25'
-                }`}
-              >
-                <div className="text-xs font-medium text-[#241438]">{city.name}</div>
-                <div className="text-[10px] text-[#64507D]">{city.country}</div>
-              </button>
-            );
-          })}
-        </div>
+        {/* City List or Manual Coordinates */}
+        {!manualMode ? (
+          <div className="no-scrollbar grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-0.5">
+            {filtered.map((city) => {
+              const active = city.name === location.name;
+              return (
+                <button
+                  key={`${city.name}-${city.country}`}
+                  type="button"
+                  onClick={() => onSelect(city)}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition-colors active:scale-[0.98] ${
+                    active
+                      ? 'border-[#9D6BFF] bg-[#F1EAFA] text-[#241438]'
+                      : 'border-[#4C1D95]/10 bg-[#F8F5FC]/70 text-[#64507D] hover:border-[#4C1D95]/25'
+                  }`}
+                >
+                  <div className="text-xs font-medium text-[#241438]">{city.name}</div>
+                  <div className="text-[10px] text-[#64507D]">{city.country}</div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#4C1D95]/12 bg-[#F1EAFA]/60 p-3">
+            <label className="flex flex-col gap-1 text-[10px] text-[#64507D]">
+              Latitude
+              <input
+                type="number"
+                step="0.01"
+                value={location.lat}
+                onChange={(e) =>
+                  onSelect({
+                    ...location,
+                    name: 'Custom',
+                    country: 'Coordinates',
+                    lat: Number(e.target.value) || 0,
+                  })
+                }
+                className="rounded-lg border border-[#4C1D95]/15 bg-[#F8F5FC] px-2 py-1.5 text-xs text-[#241438]"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[10px] text-[#64507D]">
+              Longitude
+              <input
+                type="number"
+                step="0.01"
+                value={location.lon}
+                onChange={(e) =>
+                  onSelect({
+                    ...location,
+                    name: 'Custom',
+                    country: 'Coordinates',
+                    lon: Number(e.target.value) || 0,
+                  })
+                }
+                className="rounded-lg border border-[#4C1D95]/15 bg-[#F8F5FC] px-2 py-1.5 text-xs text-[#241438]"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[10px] text-[#64507D]">
+              UTC Offset
+              <input
+                type="number"
+                step="0.5"
+                value={location.tzOffset}
+                onChange={(e) =>
+                  onSelect({
+                    ...location,
+                    name: 'Custom',
+                    country: 'Coordinates',
+                    tzOffset: Number(e.target.value) || 0,
+                  })
+                }
+                className="rounded-lg border border-[#4C1D95]/15 bg-[#F8F5FC] px-2 py-1.5 text-xs text-[#241438]"
+              />
+            </label>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setManualMode((m) => !m)}
+          className="self-center text-[11px] text-[#64507D] underline decoration-[#4C1D95]/25 underline-offset-4 hover:text-[#241438]"
+        >
+          {manualMode ? 'Search city list instead' : 'Enter coordinates manually'}
+        </button>
       </div>
 
       <div className="flex justify-center pb-2">
