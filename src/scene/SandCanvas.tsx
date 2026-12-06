@@ -30,34 +30,34 @@ const VERTEX_SHADER = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
 
-  // Lightweight 2D/3D-style pseudo-curl field for 60fps mobile WebGL
+  // Lightweight 2D/3D-style pseudo-curl field for tranquil 60fps mobile WebGL
   vec2 curlField(vec2 p, float t) {
-    float n1 = sin(p.x * 1.4 + t * 0.35) * cos(p.y * 1.3 - t * 0.25);
-    float n2 = cos(p.x * 1.1 - t * 0.28) * sin(p.y * 1.5 + t * 0.32);
+    float n1 = sin(p.x * 1.1 + t * 0.10) * cos(p.y * 1.0 - t * 0.08);
+    float n2 = cos(p.x * 0.9 - t * 0.09) * sin(p.y * 1.2 + t * 0.11);
     return vec2(-n2, n1);
   }
 
   void main() {
     vec3 pos = position;
 
-    // Base gentle curl-noise drift
+    // Base gentle curl-noise drift (3x-4x slower for weightless flow)
     vec2 flow = curlField(pos.xy * 0.45 + aSeed * 3.1, uTime);
-    pos.xy += flow * 0.32;
-    pos.z += sin(uTime * 0.4 + aSeed * 6.28) * 0.15;
+    pos.xy += flow * 0.22;
+    pos.z += sin(uTime * 0.15 + aSeed * 6.28) * 0.10;
 
     // State-aware motion
     float dist = length(pos.xy);
     float angle = atan(pos.y, pos.x);
 
     if (uMode > 0.5 && uMode < 1.5) {
-      // Concentric swirl during onboarding dials
-      float swirlSpeed = 0.25 / (0.4 + dist);
-      float newAngle = angle + uTime * swirlSpeed * 0.4;
+      // Concentric swirl during onboarding dials (tranquil speed)
+      float swirlSpeed = 0.08 / (0.4 + dist);
+      float newAngle = angle + uTime * swirlSpeed * 0.35;
       vec2 swirled = vec2(cos(newAngle), sin(newAngle)) * dist;
-      pos.xy = mix(pos.xy, swirled, 0.55);
+      pos.xy = mix(pos.xy, swirled, 0.45);
     } else if (uMode >= 1.5 && uMode < 2.5) {
       // Gather toward center deck during shuffle
-      pos.xy *= 0.62 + 0.08 * sin(uTime * 2.4 + aSeed * 10.0);
+      pos.xy *= 0.64 + 0.05 * sin(uTime * 1.1 + aSeed * 10.0);
     } else if (uMode >= 2.5) {
       // Scatter outward when cards are drawn
       vec2 dir = normalize(pos.xy + vec2(0.0001));
@@ -142,11 +142,10 @@ export function SandCanvas({ mode, warmth = 0 }: SandCanvasProps) {
     const colors = new Float32Array(count * 3);
 
     const palette = [
-      new THREE.Color('#9D6BFF'), // Soft Amethyst
-      new THREE.Color('#D8B4FE'), // Wisteria Glow
-      new THREE.Color('#B794F4'), // Lavender
-      new THREE.Color('#E9D8FD'), // Pale Pearl Lavender
-      new THREE.Color('#7C3AED').lerp(new THREE.Color('#F8F5FC'), 0.55),
+      new THREE.Color('#FFFFFF'),
+      new THREE.Color('#FAF8FE'),
+      new THREE.Color('#F8F5FC'),
+      new THREE.Color('#F4EEFF'),
     ];
 
     for (let i = 0; i < count; i++) {

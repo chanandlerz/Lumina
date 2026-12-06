@@ -167,6 +167,9 @@ export function SolarLunarArc({
               </button>
             ))}
           </div>
+          <p className="max-w-xs text-center text-[11px] leading-relaxed text-[#64507D]/85">
+            Used in BaZi and Zi Wei Dou Shu to determine the forward or reverse direction of your 10-year life cycles—traditionally aligned with biological/energetic polarity.
+          </p>
         </div>
       </div>
 
