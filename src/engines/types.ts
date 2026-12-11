@@ -36,13 +36,37 @@ export interface BaZiProfile {
   tenGodsSummary: string;
 }
 
+export interface ZiWeiStar {
+  name: string;
+  type: 'major' | 'minor' | 'adjective';
+  brightness?: string;
+  mutagen?: string; // Lu, Quan, Ke, Ji
+}
+
+export interface ZiWeiPalaceData {
+  index: number;
+  name: string;
+  earthlyBranch: string;
+  heavenlyStem: string;
+  isLifePalace: boolean;
+  isBodyPalace: boolean;
+  majorStars: ZiWeiStar[];
+  minorStars: ZiWeiStar[];
+  decadalRange?: string;
+}
+
 export interface ZiWeiProfile {
   lifePalaceBranch: string;
   bodyPalaceBranch: string;
   fiveElementsBureau: string;
+  soulStar: string;
+  bodyStar: string;
+  isEmptyLifePalace: boolean;
   majorStars: string[];
+  minorStars: string[];
   palaceTheme: string;
   lifeFocus: string;
+  palaces: ZiWeiPalaceData[];
 }
 
 export interface PlanetPlacement {

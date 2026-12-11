@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { WheelColumn, WheelPickerGroup } from './WheelPicker';
 
 interface TemporalAstrolabeProps {
   year: number;
@@ -15,6 +16,8 @@ const MONTHS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+const YEARS = Array.from({ length: 87 }, (_, i) => 1940 + i); // 1940..2026
+
 function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
@@ -27,50 +30,42 @@ export function TemporalAstrolabe({
   onNext,
   onBack,
 }: TemporalAstrolabeProps) {
-  const [activeRing, setActiveRing] = useState<'year' | 'month' | 'day'>('year');
-  const dialRef = useRef<HTMLDivElement>(null);
-  const lastAngleRef = useRef<number | null>(null);
+  const maxDays = daysInMonth(year, month);
+  const days = Array.from({ length: maxDays }, (_, i) => i + 1);
 
-  const handlePointer = (clientX: number, clientY: number, isStart: boolean) => {
-    const el = dialRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const angle = Math.atan2(clientY - cy, clientX - cx) * (180 / Math.PI);
+  const yearAngle = ((year - 1940) / 86) * 360;
+  const monthAngle = ((month - 1) / 12) * 360;
+  const dayAngle = ((day - 1) / maxDays) * 360;
 
-    if (isStart || lastAngleRef.current === null) {
-      lastAngleRef.current = angle;
-      return;
-    }
+  const dayOptions = useMemo(
+    () => days.map((d) => ({ value: d, label: String(d).padStart(2, '0') })),
+    [maxDays]
+  );
+  const monthOptions = useMemo(
+    () => MONTHS.map((m, idx) => ({ value: idx + 1, label: m })),
+    []
+  );
+  const yearOptions = useMemo(
+    () => YEARS.map((y) => ({ value: y, label: String(y) })),
+    []
+  );
 
-    let delta = angle - lastAngleRef.current;
-    if (delta > 180) delta -= 360;
-    if (delta < -180) delta += 360;
-
-    if (Math.abs(delta) >= 12) {
-      const step = delta > 0 ? 1 : -1;
-      lastAngleRef.current = angle;
-
-      if (activeRing === 'year') {
-        const nextYear = Math.min(2025, Math.max(1940, year + step));
-        const maxD = daysInMonth(nextYear, month);
-        onChange(nextYear, month, Math.min(day, maxD));
-      } else if (activeRing === 'month') {
-        const nextMonth = ((month - 1 + step + 12) % 12) + 1;
-        const maxD = daysInMonth(year, nextMonth);
-        onChange(year, nextMonth, Math.min(day, maxD));
-      } else {
-        const maxD = daysInMonth(year, month);
-        const nextDay = ((day - 1 + step + maxD) % maxD) + 1;
-        onChange(year, month, nextDay);
-      }
-    }
+  const handleYearChange = (nextYear: number) => {
+    const maxD = daysInMonth(nextYear, month);
+    onChange(nextYear, month, Math.min(day, maxD));
   };
 
-  const yearAngle = ((year - 1940) / 85) * 360;
-  const monthAngle = ((month - 1) / 12) * 360;
-  const dayAngle = ((day - 1) / daysInMonth(year, month)) * 360;
+  const handleMonthChange = (nextMonth: number) => {
+    const maxD = daysInMonth(year, nextMonth);
+    onChange(year, nextMonth, Math.min(day, maxD));
+  };
+
+  const handleDayChange = (nextDay: number) => {
+    onChange(year, month, nextDay);
+  };
+
+  // 12 outer orbital dots around the dial
+  const orbitalDots = Array.from({ length: 12 }, (_, i) => i * 30);
 
   return (
     <motion.section
@@ -96,80 +91,63 @@ export function TemporalAstrolabe({
         <div className="text-center">
           <h2 className="font-serif text-3xl text-[#241438]">The Temporal Astrolabe</h2>
           <p className="mt-1.5 text-xs text-[#64507D]">
-            Select a ring below, then trace your thumb around the dial.
+            Enter your exact birth date to align the celestial rings.
           </p>
         </div>
 
         {/* Concentric Celestial Rings */}
-        <div
-          ref={dialRef}
-          onPointerDown={(e) => {
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            handlePointer(e.clientX, e.clientY, true);
-          }}
-          onPointerMove={(e) => {
-            if (e.buttons > 0) handlePointer(e.clientX, e.clientY, false);
-          }}
-          onPointerUp={() => {
-            lastAngleRef.current = null;
-          }}
-          className="relative flex h-68 w-68 touch-none select-none items-center justify-center"
-        >
+        <div className="relative flex h-64 w-64 select-none items-center justify-center">
+          {/* High-contrast dotted orbital ring */}
+          {orbitalDots.map((deg, idx) => {
+            const isCardinal = idx % 3 === 0;
+            return (
+              <div
+                key={deg}
+                style={{ transform: `rotate(${deg}deg)` }}
+                className="pointer-events-none absolute -inset-2.5"
+              >
+                <span
+                  className={`absolute left-1/2 top-0 -translate-x-1/2 rounded-full ${
+                    isCardinal
+                      ? 'h-2 w-2 bg-[#C9A227] shadow-[0_0_6px_rgba(201,162,39,0.55)]'
+                      : 'h-1.5 w-1.5 bg-[#7C3AED]/70'
+                  }`}
+                />
+              </div>
+            );
+          })}
+
           {/* Outer Ring: Year */}
-          <div
-            onClick={() => setActiveRing('year')}
-            className={`absolute inset-0 rounded-full border transition-colors ${
-              activeRing === 'year'
-                ? 'border-[#9D6BFF] bg-[#F1EAFA]/60'
-                : 'border-[#4C1D95]/15 bg-[#F1EAFA]/25'
-            }`}
-          >
-            <div
-              style={{ transform: `rotate(${yearAngle}deg)` }}
-              className="absolute inset-0 transition-transform duration-150"
+          <div className="absolute inset-0 rounded-full border border-[#7C3AED]/30 bg-[#F1EAFA]/50">
+            <motion.div
+              animate={{ rotate: yearAngle }}
+              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+              className="absolute inset-0"
             >
-              <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-[#9D6BFF]" />
-            </div>
+              <span className="absolute -top-1.5 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 border-[#F8F5FC] bg-[#7C3AED] shadow-sm" />
+            </motion.div>
           </div>
 
           {/* Middle Ring: Month */}
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveRing('month');
-            }}
-            className={`absolute inset-8 rounded-full border transition-colors ${
-              activeRing === 'month'
-                ? 'border-[#9D6BFF] bg-[#F1EAFA]/75'
-                : 'border-[#4C1D95]/15 bg-[#F8F5FC]/50'
-            }`}
-          >
-            <div
-              style={{ transform: `rotate(${monthAngle}deg)` }}
-              className="absolute inset-0 transition-transform duration-150"
+          <div className="absolute inset-7 rounded-full border border-[#8B5CF6]/30 bg-[#F8F5FC]/60">
+            <motion.div
+              animate={{ rotate: monthAngle }}
+              transition={{ type: 'spring', stiffness: 130, damping: 18 }}
+              className="absolute inset-0"
             >
-              <span className="absolute -top-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#241438]" />
-            </div>
+              <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#F8F5FC] bg-[#C9A227] shadow-sm" />
+            </motion.div>
           </div>
 
           {/* Inner Ring: Day */}
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveRing('day');
-            }}
-            className={`absolute inset-16 rounded-full border transition-colors ${
-              activeRing === 'day'
-                ? 'border-[#9D6BFF] bg-[#F8F5FC]'
-                : 'border-[#4C1D95]/15 bg-[#F8F5FC]/80'
-            }`}
-          >
-            <div
-              style={{ transform: `rotate(${dayAngle}deg)` }}
-              className="absolute inset-0 transition-transform duration-150"
+          <div className="absolute inset-14 rounded-full border border-[#7C3AED]/25 bg-[#F8F5FC]/90">
+            <motion.div
+              animate={{ rotate: dayAngle }}
+              transition={{ type: 'spring', stiffness: 140, damping: 18 }}
+              className="absolute inset-0"
             >
-              <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[#9D6BFF]" />
-            </div>
+              <span className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-[#F8F5FC] bg-[#241438]" />
+            </motion.div>
           </div>
 
           {/* Center Readout */}
@@ -181,23 +159,30 @@ export function TemporalAstrolabe({
           </div>
         </div>
 
-        {/* Ring Selector + Fine Stepper */}
-        <div className="flex items-center gap-2 rounded-full border border-[#4C1D95]/12 bg-[#F1EAFA]/80 p-1">
-          {(['year', 'month', 'day'] as const).map((ring) => (
-            <button
-              key={ring}
-              type="button"
-              onClick={() => setActiveRing(ring)}
-              className={`rounded-full px-4 py-1.5 text-xs font-medium capitalize transition-colors ${
-                activeRing === ring
-                  ? 'bg-[#241438] text-[#F8F5FC]'
-                  : 'text-[#64507D] hover:text-[#241438]'
-              }`}
-            >
-              {ring}
-            </button>
-          ))}
-        </div>
+        {/* Cylindrical iOS-Style Date Wheel Picker */}
+        <WheelPickerGroup>
+          <WheelColumn
+            options={dayOptions}
+            value={day}
+            onChange={handleDayChange}
+            ariaLabel="Birth Day"
+            className="flex-1"
+          />
+          <WheelColumn
+            options={monthOptions}
+            value={month}
+            onChange={handleMonthChange}
+            ariaLabel="Birth Month"
+            className="flex-1"
+          />
+          <WheelColumn
+            options={yearOptions}
+            value={year}
+            onChange={handleYearChange}
+            ariaLabel="Birth Year"
+            className="flex-1"
+          />
+        </WheelPickerGroup>
       </div>
 
       <div className="flex justify-center pb-2">

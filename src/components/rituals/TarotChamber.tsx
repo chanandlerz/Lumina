@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { RotateCcw, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { TarotCardBack } from './TarotCardBack';
 import { getRwsImageUrl } from '../../data/rwsArtwork';
 import { SPREAD_DEFINITIONS, TAROT_BY_ID, TAROT_DECK } from '../../data/tarotDeck';
-import { weaveOfflineNarrative } from '../../engines/offlineLlmEngine';
+import { buildFullReadingPrompt } from '../../engines/promptBuilder';
 import { generateDeterministicSynthesis } from '../../engines/synthesisEngine';
 import { performShuffleCycle, rollReversedPolarity } from '../../engines/tarotMath';
 import {
@@ -47,26 +47,15 @@ export function TarotChamber({
   const [flippedIds, setFlippedIds] = useState<Record<string, boolean>>({});
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
-  // Optional offline LLM state
-  const [llmText, setLlmText] = useState<string | null>(null);
-  const [llmNote, setLlmNote] = useState<string | null>(null);
-  const [llmLoading, setLlmLoading] = useState(false);
-  const [breathingIdx, setBreathingIdx] = useState(0);
+  // Copy-prompt state
+  const [copiedToast, setCopiedToast] = useState(false);
+  const [showPromptPreview, setShowPromptPreview] = useState(false);
   const synthesisRef = useRef<HTMLDivElement>(null);
 
   const cardBackElement = natal.bazi.dayMasterElement || natal.astrology.sun.element;
 
   const spread = SPREAD_DEFINITIONS[spreadType];
   const requiredCount = spread.positions.length;
-
-  useEffect(() => {
-    if (!llmLoading) return;
-    setBreathingIdx(0);
-    const id = window.setInterval(() => {
-      setBreathingIdx((i) => (i + 1) % BREATHING_STAGES.length);
-    }, 2400);
-    return () => clearInterval(id);
-  }, [llmLoading]);
 
   const handleShuffle = () => {
     if (isShuffling) return;
@@ -148,13 +137,20 @@ export function TarotChamber({
     return generateDeterministicSynthesis(allDrawn, spreadType, natal, intention);
   }, [stage, allFlipped, allDrawn, spreadType, natal, intention]);
 
-  const handleWeaveOffline = async () => {
-    if (!synthesis || llmLoading) return;
-    setLlmLoading(true);
-    const res = await weaveOfflineNarrative(synthesis, natal, intention);
-    setLlmText(res.text);
-    setLlmNote(res.note ?? null);
-    setLlmLoading(false);
+  const fullPrompt = useMemo(() => {
+    if (stage !== 'reveal' || !allFlipped) return '';
+    return buildFullReadingPrompt(natal, spread, allDrawn, intention);
+  }, [stage, allFlipped, natal, spread, allDrawn, intention]);
+
+  const handleCopyPrompt = async () => {
+    if (!fullPrompt) return;
+    try {
+      await navigator.clipboard.writeText(fullPrompt);
+      setCopiedToast(true);
+      setTimeout(() => setCopiedToast(false), 2600);
+    } catch {
+      setShowPromptPreview(true);
+    }
   };
 
   const handleReset = () => {
@@ -164,8 +160,8 @@ export function TarotChamber({
     setSelectedCards([]);
     setElevatedId(null);
     setFlippedIds({});
-    setLlmText(null);
-    setLlmNote(null);
+    setCopiedToast(false);
+    setShowPromptPreview(false);
     onSandModeChange('drift');
   };
 
@@ -559,45 +555,48 @@ export function TarotChamber({
                   {synthesis.groundedAction}
                 </div>
 
-                {/* Optional Offline LLM Narrative with Organic Breathing Orb */}
-                <div className="pt-1">
-                  {!llmText && !llmLoading && (
+                {/* Copy Complete Context Prompt for AI */}
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleWeaveOffline}
-                      className="flex w-full items-center justify-center gap-2 rounded-full border border-[#4C1D95]/20 bg-[#FAF8FE] py-2.5 text-xs font-medium text-[#241438] transition-colors hover:bg-[#F1EAFA]"
+                      onClick={handleCopyPrompt}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#241438] py-3 text-xs font-medium text-[#F8F5FC] shadow-sm transition-transform hover:bg-[#331D4F] active:scale-[0.98]"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[#9D6BFF]" />
-                      Weave deeper narrative offline
-                    </button>
-                  )}
-
-                  {llmLoading && (
-                    <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#4C1D95]/10 bg-[#FAF8FE]/85 py-6 px-4 text-center">
-                      <motion.div
-                        animate={{
-                          scale: [1, 1.24, 1],
-                          opacity: [0.65, 1, 0.65],
-                        }}
-                        transition={{
-                          duration: 3.4,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        }}
-                        className="h-14 w-14 rounded-full bg-gradient-to-br from-[#D8B4FE] via-[#9D6BFF] to-[#FAF8FE] shadow-sm"
-                      />
-                      <p className="text-xs text-[#64507D]">
-                        {BREATHING_STAGES[breathingIdx]}
-                      </p>
-                    </div>
-                  )}
-
-                  {llmText && (
-                    <div className="space-y-1.5 rounded-2xl border border-[#9D6BFF]/30 bg-[#FAF8FE] p-3.5 text-xs leading-relaxed text-[#241438]">
-                      {llmNote && (
-                        <div className="text-[10px] text-[#64507D]">{llmNote}</div>
+                      {copiedToast ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[#D8B4FE]" />
+                          Copied to clipboard!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 text-[#D8B4FE]" />
+                          Copy Full Reading Prompt for AI
+                        </>
                       )}
-                      <div>{llmText}</div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPromptPreview((v) => !v)}
+                      aria-label={showPromptPreview ? 'Hide prompt preview' : 'Preview prompt'}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#4C1D95]/20 bg-[#FAF8FE] text-[#64507D] transition-colors hover:text-[#241438]"
+                    >
+                      {showPromptPreview ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  <p className="text-center text-[11px] text-[#64507D]">
+                    Paste into ChatGPT, Claude, or Gemini for a deep, zero-missing-context synthesis.
+                  </p>
+
+                  {showPromptPreview && fullPrompt && (
+                    <div className="max-h-60 overflow-y-auto rounded-2xl border border-[#4C1D95]/15 bg-[#FAF8FE] p-3.5 text-[11px] leading-relaxed whitespace-pre-wrap text-[#241438]">
+                      {fullPrompt}
                     </div>
                   )}
                 </div>

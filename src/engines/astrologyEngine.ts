@@ -73,12 +73,13 @@ function toPlacement(body: string, lon: number): PlanetPlacement {
 function calculateAscendantLon(date: Date, latDeg: number, lonDeg: number): number {
   const gmstHours = Astronomy.SiderealTime(date);
   const lstHours = gmstHours + lonDeg / 15;
-  const lstRad = ((lstHours * 15) % 360) * (Math.PI / 180);
-  const epsRad = 23.4392911 * (Math.PI / 180);
+  const lstRad = normalizeDeg(lstHours * 15) * (Math.PI / 180);
+  const epsDeg = Astronomy.e_tilt(Astronomy.MakeTime(date)).tobl;
+  const epsRad = epsDeg * (Math.PI / 180);
   const latRad = latDeg * (Math.PI / 180);
 
-  const y = -Math.cos(lstRad);
-  const x = Math.sin(lstRad) * Math.cos(epsRad) + Math.tan(latRad) * Math.sin(epsRad);
+  const y = Math.cos(lstRad);
+  const x = -(Math.sin(lstRad) * Math.cos(epsRad) + Math.tan(latRad) * Math.sin(epsRad));
   const ascRad = Math.atan2(y, x);
   return normalizeDeg((ascRad * 180) / Math.PI);
 }

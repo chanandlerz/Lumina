@@ -1,120 +1,144 @@
-// @ts-expect-error lunar-javascript does not ship complete TypeScript declarations
-import { Solar } from 'lunar-javascript';
-import { BirthData, ZiWeiProfile } from './types';
-
-const BRANCHES = ['寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥', '子', '丑'];
-const ALL_BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+import { astro } from 'iztro';
+import { BirthData, ZiWeiPalaceData, ZiWeiProfile, ZiWeiStar } from './types';
 
 const MAJOR_STAR_THEMES: Record<string, { theme: string; focus: string }> = {
-  'Zi Wei (Emperor)': {
+  ziwei: {
     theme: 'Stewardship, dignity, and quiet authority',
     focus: 'Holding center in complex rooms without needing to dominate them.',
   },
-  'Tian Ji (Strategist)': {
+  tianji: {
     theme: 'Pattern recognition, adaptability, and mental agility',
     focus: 'Noticing the second-order consequences before acting.',
   },
-  'Tai Yang (Sun)': {
+  taiyang: {
     theme: 'Visibility, generosity, and outward warmth',
     focus: 'Balancing what you give to others with quiet recovery.',
   },
-  'Wu Qu (Finance)': {
+  wuqu: {
     theme: 'Pragmatism, endurance, and tangible craft',
     focus: 'Turning abstract intentions into concrete, durable structures.',
   },
-  'Tian Tong (Harmony)': {
+  tiantong: {
     theme: 'Ease, emotional receptivity, and restoration',
     focus: 'Protecting your peace while staying engaged with real commitments.',
   },
-  'Lian Zhen (Integrity)': {
+  lianzhen: {
     theme: 'Discernment, boundaries, and principled focus',
     focus: 'Channeling strong convictions into clean, constructive choices.',
   },
-  'Tian Fu (Treasury)': {
+  tianfu: {
     theme: 'Stability, stewardship, and grounded accumulation',
     focus: 'Trusting steady pacing over sudden, reactive leaps.',
   },
-  'Tai Yin (Moon)': {
+  taiyin: {
     theme: 'Reflective depth, intuition, and quiet perception',
-    focus: 'Letting subtle emotional cues inform decisions withoutoverwhelm.',
+    focus: 'Letting subtle emotional cues inform decisions without overwhelm.',
   },
-  'Tan Lang (Desire)': {
+  tanlang: {
     theme: 'Curiosity, magnetism, and experiential learning',
     focus: 'Choosing depth of experience over scattered novelty.',
   },
-  'Ju Men (Gate)': {
+  jumen: {
     theme: 'Inquiry, articulation, and candid truth-seeking',
     focus: 'Using precision in speech to clarify rather than complicate.',
   },
-  'Tian Xiang (Minister)': {
+  tianxiang: {
     theme: 'Mediation, fairness, and relational diplomacy',
     focus: 'Supporting others without losing sight of your own stance.',
   },
-  'Tian Liang (Elder)': {
+  tianliang: {
     theme: 'Mentorship, resilience, and protective wisdom',
     focus: 'Offering guidance from lived experience rather than obligation.',
   },
-  'Qi Sha (Marshal)': {
+  qisha: {
     theme: 'Courage, decisiveness, and direct action',
     focus: 'Directing intensity toward clear, worthy thresholds.',
   },
-  'Po Jun (Breaker)': {
+  pojun: {
     theme: 'Renewal, candor, and clearing stagnant patterns',
     focus: 'Rebuilding intentionally after outgrowing an old structure.',
   },
 };
 
-const STAR_LIST = Object.keys(MAJOR_STAR_THEMES);
+function toTimeIndex(hour: number): number {
+  if (hour === 0) return 0; // Early Rat 00:00-00:59
+  if (hour >= 23) return 12; // Late Rat 23:00-23:59
+  return Math.floor((hour + 1) / 2);
+}
+
+function mapStars(
+  stars: Array<{ name: string; type?: string; brightness?: string; mutagen?: string }> | undefined,
+  defaultType: 'major' | 'minor'
+): ZiWeiStar[] {
+  if (!stars) return [];
+  return stars.map((s) => ({
+    name: s.name,
+    type: (s.type as ZiWeiStar['type']) || defaultType,
+    brightness: s.brightness || undefined,
+    mutagen: s.mutagen || undefined,
+  }));
+}
+
+function findThemeForStar(starName: string): { theme: string; focus: string } | null {
+  const normalized = starName.toLowerCase().replace(/[^a-z]/g, '');
+  for (const [key, val] of Object.entries(MAJOR_STAR_THEMES)) {
+    if (normalized.includes(key)) return val;
+  }
+  return null;
+}
 
 export function calculateZiWei(birth: BirthData): ZiWeiProfile {
-  const solar = Solar.fromYmdHms(
-    birth.year,
-    birth.month,
-    birth.day,
-    birth.hour,
-    birth.minute,
-    0
+  const dateStr = `${birth.year}-${birth.month}-${birth.day}`;
+  const timeIndex = toTimeIndex(birth.hour);
+  const gender = birth.polarity === 'yang' ? 'male' : 'female';
+
+  const astrolabe = astro.bySolar(dateStr, timeIndex, gender, true, 'en-US');
+
+  const palaces: ZiWeiPalaceData[] = astrolabe.palaces.map((p) => ({
+    index: p.index,
+    name: p.name,
+    earthlyBranch: p.earthlyBranch,
+    heavenlyStem: p.heavenlyStem,
+    isLifePalace: p.earthlyBranch === astrolabe.earthlyBranchOfSoulPalace,
+    isBodyPalace: p.isBodyPalace,
+    majorStars: mapStars(p.majorStars, 'major'),
+    minorStars: mapStars(p.minorStars, 'minor'),
+    decadalRange: p.decadal?.range ? `${p.decadal.range[0]}–${p.decadal.range[1]}` : undefined,
+  }));
+
+  const lifePalace = palaces.find((p) => p.isLifePalace) ?? palaces[0];
+  const isEmptyLifePalace = lifePalace.majorStars.length === 0;
+
+  const majorStars = lifePalace.majorStars.map((s) =>
+    s.mutagen ? `${s.name} (${s.mutagen})` : s.name
   );
-  const lunar = solar.getLunar();
-  const lunarMonth = Math.abs(lunar.getMonth()); // 1..12
-  const lunarDay = lunar.getDay(); // 1..30
+  const minorStars = lifePalace.minorStars.map((s) =>
+    s.mutagen ? `${s.name} (${s.mutagen})` : s.name
+  );
 
-  // Hour branch index: 23-01 = 0 (Zi), 01-03 = 1 (Chou), ...
-  const hourBranchIdx = Math.floor(((birth.hour + 1) % 24) / 2);
+  let palaceTheme = 'Adaptable, receptive, and shaped by the opposite Migration Palace';
+  let lifeFocus =
+    'An Empty Life Palace mirrors its environment—your strength lies in versatility, synthesis, and drawing insight from the stars in your opposite palace.';
 
-  // Ming Gong (Life Palace): Start at Yin (index 0 in BRANCHES), forward (lunarMonth - 1), backward hourBranchIdx
-  const mingIdx = (0 + (lunarMonth - 1) - hourBranchIdx + 24) % 12;
-  const lifePalaceBranch = BRANCHES[mingIdx];
-
-  // Shen Gong (Body Palace): Start at Yin, forward (lunarMonth - 1), forward hourBranchIdx
-  const shenIdx = (0 + (lunarMonth - 1) + hourBranchIdx) % 12;
-  const bodyPalaceBranch = BRANCHES[shenIdx];
-
-  // Five Elements Bureau (Wu Xing Ju) derived from Ming Gong branch & year stem
-  const yearGanIdx = ALL_BRANCHES.indexOf(lunar.getYearZhi());
-  const bureauNames = [
-    'Water 2nd Bureau',
-    'Wood 3rd Bureau',
-    'Metal 4th Bureau',
-    'Earth 5th Bureau',
-    'Fire 6th Bureau',
-  ];
-  const bureauIdx = (mingIdx + Math.max(0, yearGanIdx) + lunarDay) % 5;
-  const fiveElementsBureau = bureauNames[bureauIdx];
-
-  // Primary & secondary Major Stars in Ming Gong
-  const primaryStarIdx = (lunarDay + mingIdx) % STAR_LIST.length;
-  const secondaryStarIdx = (primaryStarIdx + 5) % STAR_LIST.length;
-  const majorStars = [STAR_LIST[primaryStarIdx], STAR_LIST[secondaryStarIdx]];
-
-  const primaryMeta = MAJOR_STAR_THEMES[majorStars[0]];
+  if (!isEmptyLifePalace) {
+    const matched = findThemeForStar(lifePalace.majorStars[0].name);
+    if (matched) {
+      palaceTheme = matched.theme;
+      lifeFocus = matched.focus;
+    }
+  }
 
   return {
-    lifePalaceBranch,
-    bodyPalaceBranch,
-    fiveElementsBureau,
+    lifePalaceBranch: astrolabe.earthlyBranchOfSoulPalace,
+    bodyPalaceBranch: astrolabe.earthlyBranchOfBodyPalace,
+    fiveElementsBureau: astrolabe.fiveElementsClass,
+    soulStar: astrolabe.soul,
+    bodyStar: astrolabe.body,
+    isEmptyLifePalace,
     majorStars,
-    palaceTheme: primaryMeta.theme,
-    lifeFocus: primaryMeta.focus,
+    minorStars,
+    palaceTheme,
+    lifeFocus,
+    palaces,
   };
 }

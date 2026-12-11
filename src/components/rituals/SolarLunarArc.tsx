@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
-import { useRef } from 'react';
+import { useMemo } from 'react';
 import { Polarity } from '../../engines/types';
+import { WheelColumn, WheelPickerGroup } from './WheelPicker';
 
 interface SolarLunarArcProps {
   hour: number;
@@ -12,6 +13,15 @@ interface SolarLunarArcProps {
   onBack: () => void;
 }
 
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => ({
+  value: i,
+  label: String(i).padStart(2, '0'),
+}));
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => ({
+  value: i,
+  label: String(i).padStart(2, '0'),
+}));
+
 export function SolarLunarArc({
   hour,
   minute,
@@ -21,8 +31,6 @@ export function SolarLunarArc({
   onNext,
   onBack,
 }: SolarLunarArcProps) {
-  const arcRef = useRef<SVGSVGElement>(null);
-
   const totalMinutes = hour * 60 + minute;
   const t = totalMinutes / 1439; // 0..1 across 24h
 
@@ -34,22 +42,15 @@ export function SolarLunarArc({
   const orbX = cx + r * Math.cos(angle);
   const orbY = cy - r * Math.sin(angle);
 
-  const updateFromPointer = (clientX: number, clientY: number) => {
-    const svg = arcRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 280;
-    const y = ((clientY - rect.top) / rect.height) * 160;
-
-    let rawAngle = Math.atan2(cy - y, x - cx);
-    if (rawAngle < 0) rawAngle = x < cx ? Math.PI : 0;
-    const clampedAngle = Math.min(Math.PI, Math.max(0, rawAngle));
-    const ratio = 1 - clampedAngle / Math.PI;
-    const mins = Math.round(ratio * 1439);
-    const h = Math.floor(mins / 60);
-    const m = Math.floor((mins % 60) / 5) * 5; // 5-minute tactile snaps
-    onTimeChange(h, m);
-  };
+  // Decorative high-contrast dots along the semicircle (every 2 hours = 13 points)
+  const arcDots = Array.from({ length: 13 }, (_, i) => {
+    const dotAngle = Math.PI * (1 - i / 12);
+    return {
+      x: cx + r * Math.cos(dotAngle),
+      y: cy - r * Math.sin(dotAngle),
+      isCardinal: i % 3 === 0,
+    };
+  });
 
   const formattedTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   const periodLabel =
@@ -83,27 +84,19 @@ export function SolarLunarArc({
         <span className="w-8" />
       </header>
 
-      <div className="flex flex-col items-center gap-7">
+      <div className="flex flex-col items-center gap-6">
         <div className="text-center">
           <h2 className="font-serif text-3xl text-[#241438]">The Solar-Lunar Arc</h2>
           <p className="mt-1.5 text-xs text-[#64507D]">
-            Drag the orb along the horizon to set your birth hour.
+            Select your exact birth hour and minute.
           </p>
         </div>
 
         {/* Curved Horizon Arc */}
         <div className="relative flex flex-col items-center">
           <svg
-            ref={arcRef}
             viewBox="0 0 280 160"
-            className="h-44 w-72 touch-none select-none overflow-visible"
-            onPointerDown={(e) => {
-              (e.currentTarget as unknown as HTMLElement).setPointerCapture(e.pointerId);
-              updateFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (e.buttons > 0) updateFromPointer(e.clientX, e.clientY);
-            }}
+            className="h-44 w-72 select-none overflow-visible"
           >
             {/* Horizon baseline */}
             <line
@@ -111,30 +104,53 @@ export function SolarLunarArc({
               y1={cy}
               x2="260"
               y2={cy}
-              stroke="rgba(76, 29, 149, 0.14)"
+              stroke="rgba(124, 58, 237, 0.22)"
               strokeWidth="1"
             />
             {/* Semicircle track */}
             <path
               d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
               fill="none"
-              stroke="rgba(76, 29, 149, 0.22)"
+              stroke="rgba(124, 58, 237, 0.32)"
               strokeWidth="1.5"
               strokeDasharray="3 4"
             />
-            {/* Luminous Orb */}
-            <circle
-              cx={orbX}
-              cy={orbY}
-              r="14"
-              fill="#D8B4FE"
-              fillOpacity="0.45"
+
+            {/* High-contrast orbital dots */}
+            {arcDots.map((dot, idx) => (
+              <circle
+                key={idx}
+                cx={dot.x}
+                cy={dot.y}
+                r={dot.isCardinal ? 3 : 2}
+                fill={dot.isCardinal ? '#C9A227' : '#7C3AED'}
+                fillOpacity={dot.isCardinal ? 0.95 : 0.75}
+              />
+            ))}
+
+            {/* Animated Celestial Hand */}
+            <motion.line
+              x1={cx}
+              y1={cy}
+              animate={{ x2: orbX, y2: orbY }}
+              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+              stroke="rgba(124, 58, 237, 0.35)"
+              strokeWidth="1.25"
             />
-            <circle
-              cx={orbX}
-              cy={orbY}
+
+            {/* Luminous Animated Orb */}
+            <motion.circle
+              animate={{ cx: orbX, cy: orbY }}
+              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+              r="14"
+              fill="#8B5CF6"
+              fillOpacity="0.28"
+            />
+            <motion.circle
+              animate={{ cx: orbX, cy: orbY }}
+              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
               r="7"
-              fill="#9D6BFF"
+              fill="#7C3AED"
               stroke="#F8F5FC"
               strokeWidth="2"
             />
@@ -146,29 +162,55 @@ export function SolarLunarArc({
           </div>
         </div>
 
-        {/* Yin / Yang Polarity Toggle */}
+        {/* Cylindrical iOS-Style Time Wheel Picker */}
+        <WheelPickerGroup className="max-w-[240px]">
+          <WheelColumn
+            options={HOUR_OPTIONS}
+            value={hour}
+            onChange={(h) => onTimeChange(h, minute)}
+            ariaLabel="Birth Hour"
+            className="flex-1"
+          />
+          <span className="z-30 px-1 font-serif text-lg font-semibold text-[#7C3AED]">
+            :
+          </span>
+          <WheelColumn
+            options={MINUTE_OPTIONS}
+            value={minute}
+            onChange={(m) => onTimeChange(hour, m)}
+            ariaLabel="Birth Minute"
+            className="flex-1"
+          />
+        </WheelPickerGroup>
+
+        {/* Male / Female Polarity Toggle */}
         <div className="flex flex-col items-center gap-2">
           <span className="text-[11px] text-[#64507D]">
             Chart Polarity (for BaZi &amp; Zi Wei)
           </span>
           <div className="flex rounded-full border border-[#4C1D95]/12 bg-[#F1EAFA]/80 p-1">
-            {(['yin', 'yang'] as const).map((p) => (
+            {(
+              [
+                { value: 'yang', label: 'Male' },
+                { value: 'yin', label: 'Female' },
+              ] as const
+            ).map((option) => (
               <button
-                key={p}
+                key={option.value}
                 type="button"
-                onClick={() => onPolarityChange(p)}
-                className={`rounded-full px-5 py-1.5 text-xs font-medium capitalize transition-colors ${
-                  polarity === p
+                onClick={() => onPolarityChange(option.value)}
+                className={`rounded-full px-5 py-1.5 text-xs font-medium transition-colors ${
+                  polarity === option.value
                     ? 'bg-[#241438] text-[#F8F5FC]'
                     : 'text-[#64507D] hover:text-[#241438]'
                 }`}
               >
-                {p}
+                {option.label}
               </button>
             ))}
           </div>
           <p className="max-w-xs text-center text-[11px] leading-relaxed text-[#64507D]/85">
-            Used in BaZi and Zi Wei Dou Shu to determine the forward or reverse direction of your 10-year life cycles—traditionally aligned with biological/energetic polarity.
+            Used in BaZi &amp; Zi Wei Dou Shu to determine whether your 10-year life cycles move forward (Yang-Male / Yin-Female) or reverse (Yin-Male / Yang-Female).
           </p>
         </div>
       </div>

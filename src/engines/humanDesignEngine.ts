@@ -30,12 +30,41 @@ const G_GATES = new Set([1, 13, 25, 46, 2, 15, 10, 7]);
 const AJNA_GATES = new Set([47, 24, 4, 17, 43, 11]);
 const ROOT_GATES = new Set([53, 60, 52, 19, 39, 41, 58, 38, 54]);
 
+function normalizeDeg(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+function signedAngleDiff(a: number, b: number): number {
+  let d = normalizeDeg(a) - normalizeDeg(b);
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+/**
+ * Numerically solve for the exact Design timestamp when the Sun was
+ * 88.000 degrees earlier in ecliptic longitude than at birth.
+ */
+function solveDesignDate(pDate: Date, pSunLon: number): Date {
+  const targetLon = normalizeDeg(pSunLon - 88.0);
+  // Initial guess: ~88.5 days prior
+  let tMs = pDate.getTime() - 88.5 * 24 * 3600 * 1000;
+  const meanMotionDegPerMs = 360 / (365.2422 * 24 * 3600 * 1000);
+
+  for (let i = 0; i < 8; i++) {
+    const lon = Astronomy.SunPosition(new Date(tMs)).elon;
+    const err = signedAngleDiff(targetLon, lon);
+    if (Math.abs(err) < 1e-6) break;
+    tMs += err / meanMotionDegPerMs;
+  }
+
+  return new Date(tMs);
+}
+
 export function calculateHumanDesign(birth: BirthData): HumanDesignProfile {
   const pDate = toUtcDate(birth);
-  // Design date is ~88.5 days (88° solar arc) prior to birth
-  const dDate = new Date(pDate.getTime() - 88.5 * 24 * 3600 * 1000);
-
   const pSunLon = Astronomy.SunPosition(pDate).elon;
+  const dDate = solveDesignDate(pDate, pSunLon);
   const dSunLon = Astronomy.SunPosition(dDate).elon;
   const pMoonLon = Astronomy.EclipticGeoMoon(pDate).lon;
   const dMoonLon = Astronomy.EclipticGeoMoon(dDate).lon;

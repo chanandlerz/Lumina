@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { UnifiedNatalProfile } from '../../engines/types';
+import { ZiWeiChart } from './ZiWeiChart';
 
 interface NatalConvergenceProps {
   profile: UnifiedNatalProfile;
@@ -116,22 +117,18 @@ export function NatalConvergence({
               <div className="flex items-baseline justify-between border-b border-[#4C1D95]/10 pb-3">
                 <div>
                   <div className="text-xs text-[#64507D]">Ming Gong (Life Palace)</div>
-                  <div className="font-serif text-2xl text-[#241438]">
+                  <div className="font-serif text-xl text-[#241438]">
                     {ziwei.lifePalaceBranch} · {ziwei.fiveElementsBureau}
                   </div>
                 </div>
+                {ziwei.isEmptyLifePalace && (
+                  <span className="rounded-full border border-[#7C3AED]/25 bg-[#F8F5FC] px-2.5 py-0.5 text-[10px] font-medium text-[#7C3AED]">
+                    Empty Life Palace
+                  </span>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {ziwei.majorStars.map((star) => (
-                  <span
-                    key={star}
-                    className="rounded-full border border-[#4C1D95]/15 bg-[#F8F5FC] px-3 py-1 text-xs font-medium text-[#241438]"
-                  >
-                    {star}
-                  </span>
-                ))}
-              </div>
+              <ZiWeiChart ziwei={ziwei} />
 
               <div className="space-y-2 text-xs leading-relaxed text-[#64507D]">
                 <p>
