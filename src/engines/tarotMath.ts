@@ -34,9 +34,9 @@ export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Bernoulli trial for Jumper Card event (p = 0.05 per shuffle cycle).
+ * Bernoulli trial for Jumper Card event (p = 0.08 per shuffle cycle).
  */
-export function rollJumperTrial(probability = 0.05): boolean {
+export function rollJumperTrial(probability = 0.08): boolean {
   return csprngFloat() < probability;
 }
 
@@ -51,7 +51,7 @@ export function rollReversedPolarity(allowReversed: boolean): boolean {
 /**
  * Performs a complete shuffle cycle on card IDs:
  * 1. Unbiased Fisher-Yates shuffle
- * 2. Bernoulli trial (p = 0.05) for a Jumper Card ejected from the pool
+ * 2. Bernoulli trial (p = 0.08) for a Jumper Card ejected from the pool
  */
 export function performShuffleCycle(
   cardIds: readonly string[],
@@ -61,7 +61,7 @@ export function performShuffleCycle(
   jumper: DrawnCardState | null;
 } {
   const shuffled = fisherYatesShuffle(cardIds);
-  const hasJumper = rollJumperTrial(0.05);
+  const hasJumper = rollJumperTrial(0.08);
 
   if (hasJumper && shuffled.length > 0) {
     const jumperId = shuffled[0];

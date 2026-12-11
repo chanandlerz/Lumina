@@ -163,7 +163,7 @@ export function SolarLunarArc({
         </div>
 
         {/* Cylindrical iOS-Style Time Wheel Picker */}
-        <WheelPickerGroup className="max-w-[240px]">
+        <WheelPickerGroup className="my-6 max-w-[240px]">
           <WheelColumn
             options={HOUR_OPTIONS}
             value={hour}
@@ -184,9 +184,9 @@ export function SolarLunarArc({
         </WheelPickerGroup>
 
         {/* Male / Female Polarity Toggle */}
-        <div className="flex flex-col items-center gap-2">
-          <span className="text-[11px] text-[#64507D]">
-            Chart Polarity (for BaZi &amp; Zi Wei)
+        <div className="mt-6 flex flex-col items-center gap-2.5">
+          <span className="text-[11px] font-medium text-[#64507D]">
+            Chart Polarity
           </span>
           <div className="flex rounded-full border border-[#4C1D95]/12 bg-[#F1EAFA]/80 p-1">
             {(
@@ -209,13 +209,10 @@ export function SolarLunarArc({
               </button>
             ))}
           </div>
-          <p className="max-w-xs text-center text-[11px] leading-relaxed text-[#64507D]/85">
-            Used in BaZi &amp; Zi Wei Dou Shu to determine whether your 10-year life cycles move forward (Yang-Male / Yin-Female) or reverse (Yin-Male / Yang-Female).
-          </p>
         </div>
       </div>
 
-      <div className="flex justify-center pb-2">
+      <div className="mt-8 flex justify-center pb-2">
         <button
           type="button"
           onClick={onNext}

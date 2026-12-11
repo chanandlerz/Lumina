@@ -22,13 +22,115 @@ function lonToGateAndLine(lon: number): { gate: number; line: number } {
   };
 }
 
-const SACRAL_GATES = new Set([5, 14, 29, 59, 9, 3, 42, 27, 34]);
-const EMOTIONAL_GATES = new Set([6, 37, 22, 36, 30, 55, 49]);
-const SPLENIC_GATES = new Set([48, 57, 44, 50, 32, 28, 18]);
-const THROAT_GATES = new Set([62, 23, 56, 35, 12, 45, 33, 8, 31, 20, 16]);
-const G_GATES = new Set([1, 13, 25, 46, 2, 15, 10, 7]);
-const AJNA_GATES = new Set([47, 24, 4, 17, 43, 11]);
-const ROOT_GATES = new Set([53, 60, 52, 19, 39, 41, 58, 38, 54]);
+const CHANNELS: Array<[number, number, string, string]> = [
+  // Head <-> Ajna
+  [64, 47, 'Head', 'Ajna'],
+  [61, 24, 'Head', 'Ajna'],
+  [63, 4, 'Head', 'Ajna'],
+  // Ajna <-> Throat
+  [17, 62, 'Ajna', 'Throat'],
+  [43, 23, 'Ajna', 'Throat'],
+  [11, 56, 'Ajna', 'Throat'],
+  // Throat <-> G Center
+  [31, 7, 'Throat', 'G Center'],
+  [8, 1, 'Throat', 'G Center'],
+  [33, 13, 'Throat', 'G Center'],
+  [20, 10, 'Throat', 'G Center'],
+  // Throat <-> Ego/Heart
+  [45, 21, 'Throat', 'Ego/Heart'],
+  // Throat <-> Solar Plexus
+  [12, 22, 'Throat', 'Solar Plexus'],
+  [35, 36, 'Throat', 'Solar Plexus'],
+  // Throat <-> Spleen
+  [16, 48, 'Throat', 'Spleen'],
+  [20, 57, 'Throat', 'Spleen'],
+  // Throat <-> Sacral
+  [20, 34, 'Throat', 'Sacral'],
+  // G Center <-> Ego/Heart
+  [25, 51, 'G Center', 'Ego/Heart'],
+  // G Center <-> Spleen
+  [10, 57, 'G Center', 'Spleen'],
+  // G Center <-> Sacral
+  [15, 5, 'G Center', 'Sacral'],
+  [2, 14, 'G Center', 'Sacral'],
+  [46, 29, 'G Center', 'Sacral'],
+  [10, 34, 'G Center', 'Sacral'],
+  // Ego/Heart <-> Spleen
+  [26, 44, 'Ego/Heart', 'Spleen'],
+  // Ego/Heart <-> Solar Plexus
+  [40, 37, 'Ego/Heart', 'Solar Plexus'],
+  // Sacral <-> Spleen
+  [27, 50, 'Sacral', 'Spleen'],
+  [34, 57, 'Sacral', 'Spleen'],
+  // Sacral <-> Solar Plexus
+  [59, 6, 'Sacral', 'Solar Plexus'],
+  // Sacral <-> Root
+  [3, 60, 'Sacral', 'Root'],
+  [42, 53, 'Sacral', 'Root'],
+  [9, 52, 'Sacral', 'Root'],
+  // Spleen <-> Root
+  [18, 58, 'Spleen', 'Root'],
+  [28, 38, 'Spleen', 'Root'],
+  [32, 54, 'Spleen', 'Root'],
+  // Solar Plexus <-> Root
+  [49, 19, 'Solar Plexus', 'Root'],
+  [55, 39, 'Solar Plexus', 'Root'],
+  [30, 41, 'Solar Plexus', 'Root'],
+];
+
+const MOTOR_CENTERS = new Set(['Sacral', 'Solar Plexus', 'Ego/Heart', 'Root']);
+
+function meanNorthNodeLon(date: Date): number {
+  // Julian centuries from J2000.0
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const T = (jd - 2451545.0) / 36525.0;
+  return normalizeDeg(125.04452 - 1934.136261 * T + 0.0020708 * T * T);
+}
+
+function getBodyLongitudes(date: Date): number[] {
+  const sunLon = Astronomy.SunPosition(date).elon;
+  const earthLon = normalizeDeg(sunLon + 180);
+  const northNodeLon = meanNorthNodeLon(date);
+  const southNodeLon = normalizeDeg(northNodeLon + 180);
+  const moonLon = Astronomy.EclipticGeoMoon(date).lon;
+
+  const bodies: Astronomy.Body[] = [
+    Astronomy.Body.Mercury,
+    Astronomy.Body.Venus,
+    Astronomy.Body.Mars,
+    Astronomy.Body.Jupiter,
+    Astronomy.Body.Saturn,
+    Astronomy.Body.Uranus,
+    Astronomy.Body.Neptune,
+    Astronomy.Body.Pluto,
+  ];
+
+  const planetLons = bodies.map(
+    (body) => Astronomy.Ecliptic(Astronomy.GeoVector(body, date, true)).elon
+  );
+
+  return [sunLon, earthLon, northNodeLon, southNodeLon, moonLon, ...planetLons];
+}
+
+function isMotorConnectedToThroat(adjacency: Map<string, Set<string>>): boolean {
+  if (!adjacency.has('Throat')) return false;
+  const visited = new Set<string>(['Throat']);
+  const queue: string[] = ['Throat'];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (MOTOR_CENTERS.has(current)) return true;
+    const neighbors = adjacency.get(current);
+    if (!neighbors) continue;
+    for (const next of neighbors) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
+}
 
 function normalizeDeg(deg: number): number {
   return ((deg % 360) + 360) % 360;
@@ -66,67 +168,64 @@ export function calculateHumanDesign(birth: BirthData): HumanDesignProfile {
   const pSunLon = Astronomy.SunPosition(pDate).elon;
   const dDate = solveDesignDate(pDate, pSunLon);
   const dSunLon = Astronomy.SunPosition(dDate).elon;
-  const pMoonLon = Astronomy.EclipticGeoMoon(pDate).lon;
-  const dMoonLon = Astronomy.EclipticGeoMoon(dDate).lon;
-  const pMercLon = Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mercury, pDate, true)).elon;
-  const pVenusLon = Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Venus, pDate, true)).elon;
-  const pMarsLon = Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mars, pDate, true)).elon;
-  const dMarsLon = Astronomy.Ecliptic(Astronomy.GeoVector(Astronomy.Body.Mars, dDate, true)).elon;
 
   const pSun = lonToGateAndLine(pSunLon);
   const dSun = lonToGateAndLine(dSunLon);
 
-  const activeGates = new Set<number>([
-    pSun.gate,
-    dSun.gate,
-    lonToGateAndLine(pMoonLon).gate,
-    lonToGateAndLine(dMoonLon).gate,
-    lonToGateAndLine(pMercLon).gate,
-    lonToGateAndLine(pVenusLon).gate,
-    lonToGateAndLine(pMarsLon).gate,
-    lonToGateAndLine(dMarsLon).gate,
-  ]);
+  const activeGates = new Set<number>();
+  for (const lon of [...getBodyLongitudes(pDate), ...getBodyLongitudes(dDate)]) {
+    activeGates.add(lonToGateAndLine(lon).gate);
+  }
 
-  const definedCenters: string[] = [];
-  if ([...activeGates].some((g) => SACRAL_GATES.has(g))) definedCenters.push('Sacral');
-  if ([...activeGates].some((g) => EMOTIONAL_GATES.has(g))) definedCenters.push('Solar Plexus');
-  if ([...activeGates].some((g) => SPLENIC_GATES.has(g))) definedCenters.push('Spleen');
-  if ([...activeGates].some((g) => THROAT_GATES.has(g))) definedCenters.push('Throat');
-  if ([...activeGates].some((g) => G_GATES.has(g))) definedCenters.push('G Center');
-  if ([...activeGates].some((g) => AJNA_GATES.has(g))) definedCenters.push('Ajna');
-  if ([...activeGates].some((g) => ROOT_GATES.has(g))) definedCenters.push('Root');
+  // A Center is defined ONLY if at least one full channel connects to it
+  const definedCentersSet = new Set<string>();
+  const adjacency = new Map<string, Set<string>>();
 
-  const hasSacral = definedCenters.includes('Sacral');
-  const hasThroat = definedCenters.includes('Throat');
-  const hasMotor =
-    hasSacral || definedCenters.includes('Solar Plexus') || definedCenters.includes('Root');
+  for (const [gateA, gateB, centerA, centerB] of CHANNELS) {
+    if (activeGates.has(gateA) && activeGates.has(gateB)) {
+      definedCentersSet.add(centerA);
+      definedCentersSet.add(centerB);
+      if (!adjacency.has(centerA)) adjacency.set(centerA, new Set());
+      if (!adjacency.has(centerB)) adjacency.set(centerB, new Set());
+      adjacency.get(centerA)!.add(centerB);
+      adjacency.get(centerB)!.add(centerA);
+    }
+  }
+
+  const definedCenters = Array.from(definedCentersSet);
+  const hasSacral = definedCentersSet.has('Sacral');
+  const motorToThroat = isMotorConnectedToThroat(adjacency);
 
   let type: HDType = 'Projector';
   let strategy = 'Wait for the invitation';
 
-  if (definedCenters.length <= 1) {
+  if (definedCenters.length === 0) {
     type = 'Reflector';
     strategy = 'Wait a lunar cycle (28 days)';
-  } else if (hasSacral && hasThroat) {
+  } else if (hasSacral && motorToThroat) {
     type = 'Manifesting Generator';
     strategy = 'Respond, then inform';
   } else if (hasSacral) {
     type = 'Generator';
     strategy = 'Wait to respond';
-  } else if (hasThroat && hasMotor) {
+  } else if (motorToThroat) {
     type = 'Manifestor';
     strategy = 'Inform before acting';
   }
 
-  let authority = 'Self-Projected / Mental';
-  if (definedCenters.includes('Solar Plexus')) {
+  let authority = 'Mental / Environmental';
+  if (type === 'Reflector') {
+    authority = 'Lunar';
+  } else if (definedCentersSet.has('Solar Plexus')) {
     authority = 'Emotional (Solar Plexus)';
   } else if (hasSacral) {
     authority = 'Sacral';
-  } else if (definedCenters.includes('Spleen')) {
+  } else if (definedCentersSet.has('Spleen')) {
     authority = 'Splenic';
-  } else if (type === 'Reflector') {
-    authority = 'Lunar';
+  } else if (definedCentersSet.has('Ego/Heart')) {
+    authority = 'Ego';
+  } else if (definedCentersSet.has('G Center')) {
+    authority = 'Self-Projected';
   }
 
   const profile = `${pSun.line}/${dSun.line}`;

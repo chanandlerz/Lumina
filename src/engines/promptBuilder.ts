@@ -49,7 +49,14 @@ export function buildFullReadingPrompt(
     })
     .join('\n');
 
+  const trimmedIntention = intention.trim();
+  const questionHeader = trimmedIntention
+    ? `**User's Question:** "${trimmedIntention}"`
+    : `**User's Question:** General Reflection (open-ended)`;
+
   return `You are a compassionate, grounded metaphysical synthesis guide. Please weave together my natal blueprint across four systems and my drawn Tarot spread into a cohesive, actionable reflection.
+
+${questionHeader}
 
 ### 1. Birth Profile & Core Coordinates
 - **Birth Date & Time:** ${dateStr} at ${timeStr} (UTC${tzSign}${birth.location.tzOffset})

@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { UnifiedNatalProfile } from '../../engines/types';
 import { ZiWeiChart } from './ZiWeiChart';
 
@@ -35,27 +36,24 @@ export function NatalConvergence({
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-5 py-10"
     >
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-2 rounded-full border border-[#9D6BFF]/25 bg-white/60 px-2 py-1.5 backdrop-blur-md shadow-[0_4px_20px_rgba(36,20,56,0.04)]">
         <button
           type="button"
           onClick={onEditBirth}
-          className="text-xs font-medium text-[#64507D] transition-colors hover:text-[#241438]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#241438] transition-colors hover:bg-[#F1EAFA]/80 active:scale-[0.97]"
         >
-          Adjust
+          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+          <span>Adjust</span>
         </button>
-        <span className="text-xs text-[#64507D]">
+        <span className="pr-3 text-xs font-medium text-[#64507D]">
           {birth.year}.{String(birth.month).padStart(2, '0')}.{String(birth.day).padStart(2, '0')} ·{' '}
           {String(birth.hour).padStart(2, '0')}:{String(birth.minute).padStart(2, '0')}
         </span>
-        <span className="w-8" />
       </header>
 
       <div className="my-6 flex flex-col gap-5">
         <div className="text-center">
           <h2 className="font-serif text-3xl text-[#241438]">Natal Convergence</h2>
-          <p className="mt-1 text-xs text-[#64507D]">
-            Four lenses on your baseline temperament and timing.
-          </p>
         </div>
 
         {/* Horizontal Tabs */}

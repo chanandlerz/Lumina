@@ -47,7 +47,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="fluid-lilac-bg relative min-h-dvh w-full overflow-x-hidden text-[#241438]">
+      <main className="fluid-lilac-bg relative min-h-dvh w-full overflow-x-hidden pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#241438]">
         <SandCanvas mode={activeSandMode} warmth={warmth} />
 
         <div className="relative z-10">

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { Check, ChevronLeft, Copy, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { TarotCardBack } from './TarotCardBack';
 import { getRwsImageUrl } from '../../data/rwsArtwork';
@@ -68,12 +68,18 @@ export function TarotChamber({
         allowReversed
       );
       setPool(result.pool);
-      if (result.jumper) {
+      if (!jumperCard && result.jumper) {
         setJumperCard(result.jumper);
       }
       setHasShuffled(true);
       setIsShuffling(false);
     }, 550);
+  };
+
+  const handleTuckJumper = () => {
+    if (!jumperCard) return;
+    setPool((prev) => [...prev, jumperCard.cardId]);
+    setJumperCard(null);
   };
 
   const handleProceedToSelect = () => {
@@ -83,7 +89,7 @@ export function TarotChamber({
         allowReversed
       );
       setPool(result.pool);
-      if (result.jumper) setJumperCard(result.jumper);
+      if (!jumperCard && result.jumper) setJumperCard(result.jumper);
     }
     setElevatedId(null);
     onSandModeChange('drift');
@@ -174,20 +180,21 @@ export function TarotChamber({
       exit={{ opacity: 0 }}
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-5 py-8"
     >
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-2 rounded-full border border-[#9D6BFF]/25 bg-white/60 px-2 py-1.5 backdrop-blur-md shadow-[0_4px_20px_rgba(36,20,56,0.04)]">
         <button
           type="button"
           onClick={onBackToChart}
-          className="text-xs font-medium text-[#64507D] transition-colors hover:text-[#241438]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#241438] transition-colors hover:bg-[#F1EAFA]/80 active:scale-[0.97]"
         >
-          Natal Chart
+          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+          <span>Back</span>
         </button>
-        <span className="text-xs text-[#64507D]">Tarot Chamber</span>
+        <span className="text-xs font-medium text-[#64507D]">Tarot Chamber</span>
         <button
           type="button"
           onClick={handleReset}
           aria-label="Reset reading"
-          className="text-[#64507D] transition-colors hover:text-[#241438]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#64507D] transition-colors hover:bg-[#F1EAFA]/80 hover:text-[#241438] active:scale-[0.97]"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
@@ -316,11 +323,38 @@ export function TarotChamber({
 
             {jumperCard && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="rounded-2xl border border-[#9D6BFF]/40 bg-[#F1EAFA] px-4 py-2.5 text-center text-xs text-[#241438]"
+                initial={{ opacity: 0, x: -16, rotate: -6, scale: 0.94 }}
+                animate={{ opacity: 1, x: 18, rotate: 7, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+                className="relative mx-auto flex max-w-xs items-center gap-3 rounded-2xl border border-[#D4AF37]/60 bg-gradient-to-br from-[#FFFDF7] via-[#FBF5E6] to-[#F4EBD0] px-4 py-3 shadow-[0_8px_28px_rgba(212,175,55,0.22)]"
               >
-                A <strong>Jumper Card</strong> slipped out during the shuffle and will join your spread.
+                <div className="h-14 w-10 shrink-0 overflow-hidden rounded-lg border border-[#D4AF37]/50 bg-[#1B122C] shadow-sm">
+                  <TarotCardBack className="h-full w-full" />
+                </div>
+                <div className="flex-1 text-left">
+                  <span className="inline-block rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8C6D1F]">
+                    Jumper Card
+                  </span>
+                  <p className="mt-1 text-xs leading-snug text-[#241438]/85">
+                    A card slipped out of the deck. Keep it in your spread or tuck it back?
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleProceedToSelect}
+                      className="rounded-full bg-[#241438] px-3 py-1 text-[11px] font-medium text-[#F8F5FC] active:scale-[0.97]"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTuckJumper}
+                      className="rounded-full border border-[#241438]/20 bg-white/70 px-3 py-1 text-[11px] font-medium text-[#241438]/80 active:scale-[0.97]"
+                    >
+                      Tuck Back
+                    </button>
+                  </div>
+                </div>
               </motion.div>
             )}
 
@@ -436,10 +470,26 @@ export function TarotChamber({
             className="flex flex-col gap-6 py-4"
             style={{ overflowAnchor: 'none' }}
           >
-            <div className="text-center">
+            <div className="text-center space-y-2.5">
               <h2 className="font-serif text-3xl text-[#241438]">
                 {allFlipped ? 'Your Reflection' : 'Tap Each Card to Reveal'}
               </h2>
+              {intention.trim() ? (
+                <div className="mx-auto max-w-sm rounded-2xl border border-[#9D6BFF]/25 bg-white/70 px-4 py-3 text-center shadow-sm">
+                  <div className="text-[10px] font-semibold uppercase tracking-widest text-[#7C3AED]">
+                    Your Question
+                  </div>
+                  <p className="mt-1 text-xs italic leading-relaxed text-[#241438]">
+                    “{intention.trim()}”
+                  </p>
+                </div>
+              ) : (
+                <div className="flex justify-center">
+                  <span className="inline-block rounded-full border border-[#4C1D95]/15 bg-[#F1EAFA]/80 px-3 py-1 text-[11px] font-medium text-[#64507D]">
+                    General Reflection
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Cards on Reading Cloth */}
@@ -527,17 +577,32 @@ export function TarotChamber({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 style={{ overflowAnchor: 'none' }}
-                className="flex flex-col gap-4 rounded-3xl border border-[#4C1D95]/12 bg-[#F1EAFA]/90 p-5 paper-grain"
+                className="flex flex-col gap-5 rounded-3xl border border-[#4C1D95]/12 bg-[#F1EAFA]/90 p-5 paper-grain"
               >
-                <h3 className="font-serif text-2xl text-[#241438]">{synthesis.headline}</h3>
-                <p className="text-xs leading-relaxed text-[#241438]/90">
-                  {synthesis.holisticSummary}
-                </p>
+                {/* 1. Quick Essence Summary (Top Card) */}
+                <div className="rounded-2xl border border-[#9D6BFF]/25 bg-white/80 p-4 shadow-sm space-y-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-widest text-[#7C3AED]">
+                    Core Takeaway
+                  </div>
+                  <h3 className="font-serif text-xl leading-snug text-[#241438]">
+                    {synthesis.headline}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[#241438]/90">
+                    {synthesis.holisticSummary}
+                  </p>
+                </div>
 
-                <div className="space-y-3 border-t border-[#4C1D95]/10 pt-3">
+                {/* 2. Structured Thorough Breakdown */}
+                <div className="space-y-4">
+                  <div className="text-[10px] font-semibold uppercase tracking-widest text-[#64507D]">
+                    Card-by-Card Breakdown
+                  </div>
                   {synthesis.cards.map((item) => (
-                    <div key={item.card.id} className="space-y-1">
-                      <div className="text-xs font-medium text-[#241438]">
+                    <div
+                      key={item.card.id}
+                      className="space-y-2 rounded-2xl border border-[#4C1D95]/10 bg-white/55 p-3.5"
+                    >
+                      <div className="text-xs font-semibold text-[#241438]">
                         {item.positionLabel} · {item.card.name}{' '}
                         {item.drawn.isReversed ? '(Reversed)' : ''}
                       </div>
@@ -551,8 +616,14 @@ export function TarotChamber({
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-[#4C1D95]/10 bg-[#FAF8FE]/85 p-3.5 text-xs leading-relaxed text-[#241438]">
-                  {synthesis.groundedAction}
+                {/* 3. Separate Reflection Question Card */}
+                <div className="rounded-2xl border border-[#9D6BFF]/30 bg-gradient-to-br from-[#FAF7FE] to-[#EFE6FA] p-4 space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-widest text-[#7C3AED]">
+                    Reflection Question
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#241438]">
+                    {synthesis.groundedAction}
+                  </p>
                 </div>
 
                 {/* Copy Complete Context Prompt for AI */}
