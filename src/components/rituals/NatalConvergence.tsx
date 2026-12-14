@@ -34,7 +34,7 @@ export function NatalConvergence({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-5 py-10"
+      className="mx-auto flex flex-1 w-full max-w-md flex-col justify-between"
     >
       <header className="flex items-center justify-between gap-2 rounded-full border border-[#9D6BFF]/25 bg-white/60 px-2 py-1.5 backdrop-blur-md shadow-[0_4px_20px_rgba(36,20,56,0.04)]">
         <button

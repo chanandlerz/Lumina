@@ -47,10 +47,10 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="fluid-lilac-bg relative min-h-dvh w-full overflow-x-hidden pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#241438]">
+      <main className="fluid-lilac-bg relative flex min-h-dvh w-full flex-col overflow-x-hidden text-[#241438]">
         <SandCanvas mode={activeSandMode} warmth={warmth} />
 
-        <div className="relative z-10">
+        <div className="relative z-10 flex flex-1 flex-col px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           <AnimatePresence mode="wait">
             {step === 'threshold' && (
               <ThresholdArrival key="threshold" onEnter={() => setStep('date')} />

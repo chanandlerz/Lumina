@@ -82,7 +82,7 @@ export function WheelColumn<T extends string | number>({
       onScroll={handleScroll}
       role="listbox"
       aria-label={ariaLabel}
-      className={`no-scrollbar relative h-[180px] snap-y snap-mandatory overflow-y-auto overscroll-contain select-none ${className}`}
+      className={`no-scrollbar relative h-[148px] touch-pan-y snap-y snap-mandatory overflow-y-auto overscroll-contain select-none ${className}`}
       style={{
         perspective: '900px',
         paddingTop: `${ITEM_HEIGHT * 2}px`,

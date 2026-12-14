@@ -178,7 +178,7 @@ export function TarotChamber({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-5 py-8"
+      className="mx-auto flex flex-1 w-full max-w-md flex-col justify-between"
     >
       <header className="flex items-center justify-between gap-2 rounded-full border border-[#9D6BFF]/25 bg-white/60 px-2 py-1.5 backdrop-blur-md shadow-[0_4px_20px_rgba(36,20,56,0.04)]">
         <button

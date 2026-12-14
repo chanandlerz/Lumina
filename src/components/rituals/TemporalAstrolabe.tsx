@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
 import { WheelColumn, WheelPickerGroup } from './WheelPicker';
@@ -73,21 +74,23 @@ export function TemporalAstrolabe({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="flex min-h-dvh w-full flex-col justify-between px-6 py-10"
+      className="mx-auto flex flex-1 w-full max-w-md flex-col justify-between"
     >
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-2 rounded-full border border-[#9D6BFF]/25 bg-white/60 px-2 py-1.5 backdrop-blur-md shadow-[0_4px_20px_rgba(36,20,56,0.04)]">
         <button
           type="button"
           onClick={onBack}
-          className="text-xs font-medium text-[#64507D] transition-colors hover:text-[#241438]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#241438] transition-colors hover:bg-[#F1EAFA]/80 active:scale-[0.97]"
         >
-          Back
+          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+          <span>Back</span>
         </button>
-        <span className="text-xs text-[#64507D]">1 of 3 · Birth Date</span>
-        <span className="w-8" />
+        <span className="pr-3 text-xs font-medium text-[#64507D]">
+          1 of 3 · Birth Date
+        </span>
       </header>
 
-      <div className="flex flex-col items-center gap-6">
+      <div className="my-4 flex flex-col items-center gap-4">
         <div className="text-center">
           <h2 className="font-serif text-3xl text-[#241438]">The Temporal Astrolabe</h2>
           <p className="mt-1.5 text-xs text-[#64507D]">

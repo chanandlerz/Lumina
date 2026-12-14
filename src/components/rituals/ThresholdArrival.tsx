@@ -30,7 +30,7 @@ export function ThresholdArrival({ onEnter }: ThresholdArrivalProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, y: -16 }}
       transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-      className="relative flex min-h-dvh w-full flex-col items-center justify-between px-6 py-16 text-center"
+      className="relative flex flex-1 w-full flex-col items-center justify-between py-6 text-center"
     >
       <div className="pt-8">
         <p className="text-xs tracking-[0.22em] text-[#64507D] uppercase">
